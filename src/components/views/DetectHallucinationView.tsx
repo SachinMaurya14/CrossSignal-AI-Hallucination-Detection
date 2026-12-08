@@ -45,11 +45,15 @@ interface DetectHallucinationViewProps {
   onLambdaChange: (v: number) => void;
   trainedModels: TrainedModelArtifact[];
   selectedDetectorId: string;
+  activeDetectorId: string;
   onSelectedDetectorChange: (id: string) => void;
   onRunGenerate: () => void;
+  onRetryWithoutLogprobs: () => void;
   onRunPasteAnalyze: () => void;
   onRetryAnalysisOnly: () => void;
   onRunBasicMarginalAnalysis: (marginalModelId: string) => void;
+  onRunBasicStructuralAnalysis: () => void;
+  hasStructuralDetector: boolean;
   isBusy: boolean;
   analysisStage: AnalysisStage;
   usedBasicAnalysis: boolean;
@@ -64,7 +68,8 @@ interface DetectHallucinationViewProps {
 }
 
 function getFriendlyErrorBanner(
-  err: NonNullable<DetectHallucinationViewProps['errorDetails']>
+  err: NonNullable<DetectHallucinationViewProps['errorDetails']>,
+  hasGeneratedAnswer: boolean
 ): { title: string; body: string; suggestOffline: boolean } {
   const code = err.code || '';
   const msg = err.message || '';
@@ -88,17 +93,38 @@ function getFriendlyErrorBanner(
     code === 'HTTP_429' ||
     /quota|429|RESOURCE_EXHAUSTED/i.test(msg)
   ) {
-    return {
-      title: 'API quota exhausted',
-      body: 'The external Gemini API quota limit has been reached. You can inspect cached analyses using Offline demo.',
-      suggestOffline: true,
-    };
+    return hasGeneratedAnswer
+      ? {
+          title: 'Embedding API quota exhausted',
+          body: 'Your AI answer was generated and preserved below, but the external embedding service (gemini-embedding-2) has reached its daily quota limit. You can retry full analysis without regenerating, run basic structural analysis (M3-T, zero embedding calls), or open Offline demo.',
+          suggestOffline: true,
+        }
+      : {
+          title: 'API quota exhausted',
+          body: 'The external Gemini API quota limit has been reached. You can run basic structural analysis (M3-T, zero embedding calls) on a pasted answer or inspect cached analyses in Offline demo.',
+          suggestOffline: true,
+        };
+  }
+
+  if (code === 'SERVER_TIMEOUT') {
+    return hasGeneratedAnswer
+      ? {
+          title: 'Embedding service unavailable',
+          body: 'Signal analysis timed out before completing. Your generated answer is preserved below and you can retry full analysis without regenerating or run basic structural analysis.',
+          suggestOffline: true,
+        }
+      : {
+          title: 'Generation service unavailable',
+          body: 'The target generation request timed out. Try again, paste an AI answer, or open Offline demo.',
+          suggestOffline: true,
+        };
   }
 
   if (
     code === 'EMBEDDING_SERVICE_UNAVAILABLE' ||
     code === 'EMBEDDING_MODEL_NOT_FOUND' ||
     code === 'UNSUPPORTED_EMBEDDING_MODEL' ||
+    code === 'SIGNAL_EXTRACTION_FAILED' ||
     code === 'EXTRACTION_ERROR' ||
     code === 'DIRECT_EXTRACTION_FAILED' ||
     /embed/i.test(code + ' ' + msg)
@@ -107,7 +133,7 @@ function getFriendlyErrorBanner(
       title: 'Embedding service unavailable',
       body:
         err.actionable ||
-        'Sentence embeddings could not be retrieved from the embedding service. You can retry analysis or open Offline demo.',
+        'Sentence embeddings could not be retrieved from the embedding service. You can retry full analysis, run basic structural analysis (M3-T), or open Offline demo.',
       suggestOffline: true,
     };
   }
@@ -126,9 +152,19 @@ function getFriendlyErrorBanner(
     };
   }
 
+  if (code === 'PREVIEW_AUTH_COOKIE_REQUIRED') {
+    return {
+      title: 'Preview session verification required',
+      body:
+        err.actionable ||
+        'Reload the page to refresh preview session cookies, or allow cookies for this preview frame.',
+      suggestOffline: true,
+    };
+  }
+
   if (
+    code === 'SERVER_UNREACHABLE' ||
     code === 'UNEXPECTED_HTML_RESPONSE' ||
-    code === 'PREVIEW_AUTH_COOKIE_REQUIRED' ||
     code === 'INVALID_JSON_RESPONSE'
   ) {
     return {
@@ -140,7 +176,11 @@ function getFriendlyErrorBanner(
     };
   }
 
-  if (code === 'MODEL_ARTIFACT_NOT_FOUND' || code === 'INCOMPATIBLE_MODEL') {
+  if (
+    code === 'MODEL_ARTIFACT_NOT_FOUND' ||
+    code === 'INCOMPATIBLE_MODEL' ||
+    code === 'NO_COMPATIBLE_DETECTOR'
+  ) {
     return {
       title: 'No compatible trained detector',
       body: err.message || 'The selected detector artifact is unavailable or incompatible with this response.',
@@ -253,7 +293,9 @@ function classifyUnavailableReason(params: {
 
 function findCompatibleMarginalDetector(
   trainedModels: TrainedModelArtifact[],
-  featuresResult: FeatureExtractionOutput | null
+  featuresResult: FeatureExtractionOutput | null,
+  excludeModelId: string,
+  sampleEmbeddingModel?: string | null
 ): TrainedModelArtifact | null {
   if (!featuresResult) return null;
   const hasSemanticMarginal =
@@ -263,21 +305,36 @@ function findCompatibleMarginalDetector(
     featuresResult.B.valid_structural_units >= 1 &&
     featuresResult.B.B_structural_mean !== null;
 
+  const isEmbeddingCompatible = (m: TrainedModelArtifact) => {
+    if (!sampleEmbeddingModel || !m.embedding_model) return true;
+    return m.embedding_model === sampleEmbeddingModel;
+  };
+
+  const candidates = trainedModels.filter((m) => m.model_id !== excludeModelId && !m.is_demo_synthetic);
+
   if (hasSemanticMarginal && hasStructuralMarginal) {
     const m4 =
-      trainedModels.find(
-        (m) => m.experimental_model_id === 'M4-ST' && m.development_only_test_locked
-      ) || trainedModels.find((m) => m.experimental_model_id === 'M4-ST');
+      candidates.find(
+        (m) =>
+          m.experimental_model_id === 'M4-ST' &&
+          m.development_only_test_locked &&
+          isEmbeddingCompatible(m)
+      ) ||
+      candidates.find(
+        (m) => m.experimental_model_id === 'M4-ST' && isEmbeddingCompatible(m)
+      );
     if (m4) return m4;
   }
 
   if (hasStructuralMarginal) {
-    const m3 = trainedModels.find((m) => m.experimental_model_id === 'M3-T');
+    const m3 = candidates.find((m) => m.experimental_model_id === 'M3-T');
     if (m3) return m3;
   }
 
   if (hasSemanticMarginal) {
-    const m2 = trainedModels.find((m) => m.experimental_model_id === 'M2-S');
+    const m2 = candidates.find(
+      (m) => m.experimental_model_id === 'M2-S' && isEmbeddingCompatible(m)
+    );
     if (m2) return m2;
   }
 
@@ -320,11 +377,15 @@ export function DetectHallucinationView(props: DetectHallucinationViewProps) {
     onLambdaChange,
     trainedModels,
     selectedDetectorId,
+    activeDetectorId,
     onSelectedDetectorChange,
     onRunGenerate,
+    onRetryWithoutLogprobs,
     onRunPasteAnalyze,
     onRetryAnalysisOnly,
     onRunBasicMarginalAnalysis,
+    onRunBasicStructuralAnalysis,
+    hasStructuralDetector,
     isBusy,
     analysisStage,
     usedBasicAnalysis,
@@ -347,6 +408,7 @@ export function DetectHallucinationView(props: DetectHallucinationViewProps) {
     null;
 
   const hasUnavailableRelationalOrPrediction =
+    !isBusy &&
     Boolean(extractionResult) &&
     ((featuresResult !== null && !featuresResult.R.relational_available) ||
       detectorPrediction?.status === 'INSUFFICIENT_SIGNAL' ||
@@ -355,7 +417,9 @@ export function DetectHallucinationView(props: DetectHallucinationViewProps) {
 
   // Show unavailable block whenever relational features or selected model cannot produce a PREDICTION
   const isPredictionBlocked =
-    detectorPrediction?.status !== 'PREDICTED' && hasUnavailableRelationalOrPrediction;
+    !isBusy &&
+    detectorPrediction?.status !== 'PREDICTED' &&
+    hasUnavailableRelationalOrPrediction;
 
   const unavailableInfo = isPredictionBlocked
     ? classifyUnavailableReason({
@@ -367,10 +431,17 @@ export function DetectHallucinationView(props: DetectHallucinationViewProps) {
     : null;
 
   const compatibleMarginalDetector = isPredictionBlocked
-    ? findCompatibleMarginalDetector(trainedModels, featuresResult)
+    ? findCompatibleMarginalDetector(
+        trainedModels,
+        featuresResult,
+        activeDetectorId,
+        extractionResult?.embedding_usage?.model || null
+      )
     : null;
 
-  const friendlyErr = errorDetails ? getFriendlyErrorBanner(errorDetails) : null;
+  const friendlyErr = errorDetails
+    ? getFriendlyErrorBanner(errorDetails, Boolean(generationResult))
+    : null;
 
   const isCalibrated =
     detectorPrediction?.calibration_status === 'AVAILABLE' &&
@@ -382,19 +453,22 @@ export function DetectHallucinationView(props: DetectHallucinationViewProps) {
   const isNearThreshold =
     activeProb !== null && threshold !== null ? Math.abs(activeProb - threshold) < 0.05 : false;
 
-  const selectedModelMeta = trainedModels.find((m) => m.model_id === selectedDetectorId) || null;
+  const activeModelMeta =
+    trainedModels.find((m) => m.model_id === (detectorPrediction?.model_id || activeDetectorId)) ||
+    trainedModels.find((m) => m.model_id === selectedDetectorId) ||
+    null;
   const isMarginalOnlyModel =
     usedBasicAnalysis ||
-    selectedModelMeta?.family === 'marginal' ||
-    selectedModelMeta?.family === 'single_signal';
+    activeModelMeta?.family === 'marginal' ||
+    activeModelMeta?.family === 'single_signal';
 
   const positiveFactors = (detectorPrediction?.interpretability?.feature_contributions || [])
-    .filter((fc) => fc.contribution > 0.0005)
+    .filter((fc) => fc.contribution > 1e-6)
     .sort((a, b) => b.contribution - a.contribution)
     .slice(0, 3);
 
   const negativeFactors = (detectorPrediction?.interpretability?.feature_contributions || [])
-    .filter((fc) => fc.contribution < -0.0005)
+    .filter((fc) => fc.contribution < -1e-6)
     .sort((a, b) => a.contribution - b.contribution)
     .slice(0, 3);
 
@@ -569,7 +643,7 @@ export function DetectHallucinationView(props: DetectHallucinationViewProps) {
         {/* Action Row + Responsive Detector Selector */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1 min-w-0">
           {mode !== 'offline' ? (
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="flex flex-wrap items-center gap-2.5">
               <button
                 type="button"
                 onClick={mode === 'generate' ? onRunGenerate : onRunPasteAnalyze}
@@ -582,6 +656,17 @@ export function DetectHallucinationView(props: DetectHallucinationViewProps) {
                   ? 'Generate and analyse'
                   : 'Analyse answer'}
               </button>
+
+              {mode === 'paste' && hasStructuralDetector && (
+                <button
+                  type="button"
+                  onClick={onRunBasicStructuralAnalysis}
+                  disabled={isBusy || !activeInputNotEmpty}
+                  className="cs-btn-secondary px-3.5 py-2 text-xs cursor-pointer disabled:opacity-50"
+                >
+                  Run basic structural analysis
+                </button>
+              )}
 
               {isBusy && currentStageText && (
                 <span className="text-xs font-medium text-[#244E7A]" role="status">
@@ -596,7 +681,7 @@ export function DetectHallucinationView(props: DetectHallucinationViewProps) {
           )}
 
           {trainedModels.length > 0 && (
-            <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-2 text-xs w-full sm:w-auto min-w-0">
+            <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-2 text-xs w-full sm:w-auto min-w-0 max-w-full">
               <label htmlFor="detector-select" className="text-[#64748B] shrink-0">
                 Detector:
               </label>
@@ -605,7 +690,7 @@ export function DetectHallucinationView(props: DetectHallucinationViewProps) {
                 value={selectedDetectorId}
                 disabled={isBusy}
                 onChange={(e) => onSelectedDetectorChange(e.target.value)}
-                className="w-full sm:w-auto sm:max-w-[260px] bg-[#FFFFFF] border border-[#DCE2E8] rounded px-2.5 py-1.5 text-xs text-[#162638] truncate"
+                className="w-full max-w-full min-w-0 sm:w-[250px] bg-[#FFFFFF] border border-[#DCE2E8] rounded px-2.5 py-1.5 text-xs text-[#162638]"
               >
                 {trainedModels.map((m) => (
                   <option key={m.model_id} value={m.model_id}>
@@ -691,15 +776,15 @@ export function DetectHallucinationView(props: DetectHallucinationViewProps) {
             <div className="min-w-0">
               <label className="block text-[#64748B] mb-1">Detector cohort</label>
               <div className="text-[#162638] tabular-nums break-words">
-                {selectedModelMeta
-                  ? `${selectedModelMeta.experimental_model_id} (${selectedModelMeta.training_sample_ids.length} train / ${selectedModelMeta.validation_sample_ids.length} val)`
+                {activeModelMeta
+                  ? `${activeModelMeta.experimental_model_id} (${activeModelMeta.training_sample_ids.length} train / ${activeModelMeta.validation_sample_ids.length} val)`
                   : 'None selected'}
               </div>
-              <div className="text-[11px] text-[#64748B] mt-1">
-                {selectedModelMeta?.development_only_test_locked
+              <div className="text-[11px] text-[#64748B] mt-1 break-words">
+                {activeModelMeta?.development_only_test_locked
                   ? 'Development split (test partition locked)'
-                  : selectedModelMeta
-                  ? formatDatasetDisplayName(selectedModelMeta.dataset_name)
+                  : activeModelMeta
+                  ? formatDatasetDisplayName(activeModelMeta.dataset_name)
                   : ''}
               </div>
             </div>
@@ -720,7 +805,42 @@ export function DetectHallucinationView(props: DetectHallucinationViewProps) {
                 onClick={onRetryAnalysisOnly}
                 className="cs-btn-primary px-3 py-1.5 text-xs cursor-pointer disabled:opacity-50"
               >
-                Retry analysis without regenerating
+                Retry full analysis without regenerating
+              </button>
+            )}
+            {!generationResult && mode === 'paste' && pastedAnswerText.trim().length > 0 && (
+              <button
+                type="button"
+                disabled={isBusy}
+                onClick={onRetryAnalysisOnly}
+                className="cs-btn-primary px-3 py-1.5 text-xs cursor-pointer disabled:opacity-50"
+              >
+                Retry full analysis
+              </button>
+            )}
+            {hasStructuralDetector &&
+              (Boolean(generationResult) ||
+                Boolean(importedSampleContext) ||
+                (mode === 'paste' && pastedAnswerText.trim().length > 0)) && (
+                <button
+                  type="button"
+                  disabled={isBusy}
+                  onClick={onRunBasicStructuralAnalysis}
+                  className="cs-btn-secondary px-3 py-1.5 text-xs font-medium cursor-pointer disabled:opacity-50"
+                >
+                  Run basic structural analysis
+                </button>
+              )}
+            {(errorDetails?.code === 'PREVIEW_AUTH_COOKIE_REQUIRED' ||
+              errorDetails?.code === 'SERVER_UNREACHABLE' ||
+              errorDetails?.code === 'UNEXPECTED_HTML_RESPONSE') && (
+              <button
+                type="button"
+                disabled={isBusy}
+                onClick={() => window.location.reload()}
+                className="cs-btn-secondary px-3 py-1.5 text-xs cursor-pointer disabled:opacity-50"
+              >
+                Reload page
               </button>
             )}
             {friendlyErr.suggestOffline && mode !== 'offline' && (
@@ -737,10 +857,7 @@ export function DetectHallucinationView(props: DetectHallucinationViewProps) {
               <button
                 type="button"
                 disabled={isBusy}
-                onClick={() => {
-                  onRequestLogprobsChange(false);
-                  onRunGenerate();
-                }}
+                onClick={onRetryWithoutLogprobs}
                 className="cs-btn-secondary px-3 py-1.5 text-xs cursor-pointer disabled:opacity-50"
               >
                 Retry without token confidence
@@ -774,7 +891,7 @@ export function DetectHallucinationView(props: DetectHallucinationViewProps) {
                       : importedSampleContext?.is_offline_cached
                       ? '— Cached benchmark analysis (offline)'
                       : isMarginalOnlyModel && detectorPrediction?.status === 'PREDICTED'
-                      ? '— Basic marginal analysis complete'
+                      ? `— Basic Analysis complete (${detectorPrediction.experimental_model_id})`
                       : detectorPrediction?.status === 'PREDICTED'
                       ? '— Complete'
                       : unavailableInfo
@@ -788,7 +905,13 @@ export function DetectHallucinationView(props: DetectHallucinationViewProps) {
                   {importedSampleContext?.is_offline_cached
                     ? `${formatDatasetDisplayName(importedSampleContext.dataset_name)}, Sample ${importedSampleContext.sample_id}`
                     : generationResult
-                    ? `Single-pass response generated by ${generationResult.model_name}`
+                    ? `Single-pass response generated by ${generationResult.model_name}${
+                        isMarginalOnlyModel && detectorPrediction?.status === 'PREDICTED'
+                          ? ' · Scored with Basic Analysis (structural features only, 0 embedding calls)'
+                          : ''
+                      }`
+                    : isMarginalOnlyModel && !extractionResult?.signals_extracted.semantic
+                    ? 'Basic Analysis using genuine sentence structure features only (0 embedding calls)'
                     : 'Analysed using sentence meaning shifts and text structure signals'}
                 </p>
               </div>
@@ -804,9 +927,21 @@ export function DetectHallucinationView(props: DetectHallucinationViewProps) {
               )}
             </div>
 
-            {/* Prediction Summary OR Unavailable / Short-Response Classification */}
-            {isPredicting ? (
-              <div className="py-3 text-xs text-[#64748B]">Evaluating response...</div>
+            {/* Evaluated / Generated Response — Always shown clearly first */}
+            <div>
+              <div className="text-xs font-medium text-[#64748B] mb-1.5">
+                {generationResult ? 'AI-generated answer' : 'Submitted answer'}
+              </div>
+              <div className="p-3.5 sm:p-4 bg-[#F4F6F9] border border-[#DCE2E8] rounded text-sm text-[#162638] leading-relaxed break-words">
+                {responseTextToShow}
+              </div>
+            </div>
+
+            {/* Prediction Summary OR Active Stage OR Unavailable / Short-Response Classification */}
+            {isBusy || isPredicting ? (
+              <div className="p-4 bg-[#F4F6F9] border border-[#DCE2E8] rounded text-xs text-[#244E7A] font-medium" role="status">
+                {currentStageText || 'Evaluating response...'}
+              </div>
             ) : unavailableInfo ? (
               <div className="p-4 bg-[#FFFBEB] border border-[#FDE68A] rounded text-xs space-y-2.5">
                 <div className="font-semibold text-[#92400E]">{unavailableInfo.heading}</div>
@@ -838,16 +973,20 @@ export function DetectHallucinationView(props: DetectHallucinationViewProps) {
             ) : detectorPrediction?.status === 'PREDICTED' && activeProb !== null && threshold !== null ? (
               <div className="space-y-4">
                 {isMarginalOnlyModel && (
-                  <div className="p-3 bg-[#F4F6F9] border border-[#DCE2E8] rounded text-xs text-[#162638]">
-                    <strong>Basic analysis notice:</strong> This score uses a marginal-only
-                    detector ({detectorPrediction.experimental_model_id}) and does not include the
-                    full cross-signal relational technique.
+                  <div className="p-3 bg-[#FFFBEB] border border-[#FDE68A] rounded text-xs text-[#78350F]">
+                    <strong>Basic Analysis (not full relational detection):</strong> This score uses
+                    the trained {detectorPrediction.experimental_model_id} detector on{' '}
+                    {detectorPrediction.experimental_model_id === 'M3-T'
+                      ? 'genuine text structure features B(T) only with zero embedding API calls'
+                      : 'marginal signal summaries only'}
+                    . It does not apply the full cross-signal semantic-structural relational
+                    technique (M6-ST).
                   </div>
                 )}
 
                 <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-stretch">
-                  {/* Score & Threshold Card */}
-                  <div className="md:col-span-5 p-4 bg-[#F4F6F9] border border-[#DCE2E8] rounded flex flex-col justify-between">
+                  {/* Score, Threshold & Predicted Category Card */}
+                  <div className="md:col-span-5 p-4 bg-[#F4F6F9] border border-[#DCE2E8] rounded flex flex-col justify-between min-w-0">
                     <div>
                       <div className="text-xs text-[#64748B]">
                         {isCalibrated ? 'Calibrated Probability' : 'Model Score (Uncalibrated)'}
@@ -868,6 +1007,12 @@ export function DetectHallucinationView(props: DetectHallucinationViewProps) {
                           ? `Decision threshold: ${(threshold * 100).toFixed(1)}% (${threshold.toFixed(3)})`
                           : `Decision threshold: ${threshold.toFixed(3)}`}
                       </div>
+                      <div className="text-xs text-[#64748B] mt-1">
+                        Predicted risk category:{' '}
+                        <span className="text-[#162638] font-medium">
+                          {isAboveThreshold ? 'Elevated risk (H = 1)' : 'Lower risk (H = 0)'}
+                        </span>
+                      </div>
                     </div>
 
                     <div className="mt-3 pt-2.5 border-t border-[#DCE2E8]">
@@ -884,8 +1029,8 @@ export function DetectHallucinationView(props: DetectHallucinationViewProps) {
                     </div>
                   </div>
 
-                  {/* Plain-English Interpretation & Factors */}
-                  <div className="md:col-span-7 p-4 bg-[#FFFFFF] border border-[#DCE2E8] rounded space-y-3">
+                  {/* Plain-English Interpretation */}
+                  <div className="md:col-span-7 p-4 bg-[#FFFFFF] border border-[#DCE2E8] rounded space-y-3 min-w-0">
                     <div>
                       <div className="text-xs font-semibold text-[#162638]">Interpretation</div>
                       <p className="text-xs text-[#64748B] mt-1 leading-relaxed">
@@ -929,7 +1074,7 @@ export function DetectHallucinationView(props: DetectHallucinationViewProps) {
 
                 {/* Grounded Feature Contribution Explanation */}
                 {(positiveFactors.length > 0 || negativeFactors.length > 0) && (
-                  <div className="p-4 bg-[#F4F6F9] border border-[#DCE2E8] rounded space-y-2.5">
+                  <div className="p-4 bg-[#F4F6F9] border border-[#DCE2E8] rounded space-y-2.5 min-w-0">
                     <div className="text-xs font-semibold text-[#162638]">
                       Factors affecting this result
                     </div>
@@ -939,7 +1084,7 @@ export function DetectHallucinationView(props: DetectHallucinationViewProps) {
                     </p>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
                       {positiveFactors.length > 0 && (
-                        <div className="p-3 bg-[#FFFFFF] border border-[#DCE2E8] rounded space-y-1.5">
+                        <div className="p-3 bg-[#FFFFFF] border border-[#DCE2E8] rounded space-y-1.5 min-w-0">
                           <div className="font-medium text-[#162638]">
                             Increasing estimated risk
                           </div>
@@ -947,7 +1092,7 @@ export function DetectHallucinationView(props: DetectHallucinationViewProps) {
                             {positiveFactors.map((fc) => {
                               const info = explainFeatureContribution(fc.feature_name);
                               return (
-                                <li key={fc.feature_name} className="text-[#64748B]">
+                                <li key={fc.feature_name} className="text-[#64748B] break-words">
                                   <span className="text-[#162638] font-medium">
                                     {info.title}
                                   </span>{' '}
@@ -963,7 +1108,7 @@ export function DetectHallucinationView(props: DetectHallucinationViewProps) {
                       )}
 
                       {negativeFactors.length > 0 && (
-                        <div className="p-3 bg-[#FFFFFF] border border-[#DCE2E8] rounded space-y-1.5">
+                        <div className="p-3 bg-[#FFFFFF] border border-[#DCE2E8] rounded space-y-1.5 min-w-0">
                           <div className="font-medium text-[#162638]">
                             Decreasing estimated risk
                           </div>
@@ -971,7 +1116,7 @@ export function DetectHallucinationView(props: DetectHallucinationViewProps) {
                             {negativeFactors.map((fc) => {
                               const info = explainFeatureContribution(fc.feature_name);
                               return (
-                                <li key={fc.feature_name} className="text-[#64748B]">
+                                <li key={fc.feature_name} className="text-[#64748B] break-words">
                                   <span className="text-[#162638] font-medium">
                                     {info.title}
                                   </span>{' '}
@@ -996,27 +1141,19 @@ export function DetectHallucinationView(props: DetectHallucinationViewProps) {
               </div>
             ) : null}
 
-            {/* Evaluated / Generated Response */}
-            <div className="pt-1">
-              <div className="text-xs font-medium text-[#64748B] mb-1.5">
-                {generationResult ? 'AI-generated answer' : 'Evaluated answer'}
-              </div>
-              <div className="p-4 bg-[#F4F6F9] border border-[#DCE2E8] rounded text-sm text-[#162638] leading-relaxed break-words">
-                {responseTextToShow}
-              </div>
-            </div>
-
             {/* Expandable Technical Details */}
-            <details className="border-t border-[#DCE2E8] pt-3">
+            <details className="border-t border-[#DCE2E8] pt-3 min-w-0">
               <summary className="text-xs font-medium text-[#244E7A] cursor-pointer select-none">
                 Technical Details
               </summary>
-              <div className="mt-3 space-y-3 text-xs text-[#64748B]">
+              <div className="mt-3 space-y-3 text-xs text-[#64748B] min-w-0">
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 font-mono text-[11px]">
                   <div className="p-2.5 bg-[#F4F6F9] border border-[#DCE2E8] rounded min-w-0">
-                    <div className="text-[#64748B]">Detector Artifact</div>
-                    <div className="text-[#162638] truncate">
-                      {detectorPrediction?.model_id || selectedDetectorId || 'None'}
+                    <div className="text-[#64748B]">Detector Identity</div>
+                    <div className="text-[#162638] break-all">
+                      {activeModelMeta
+                        ? `${activeModelMeta.experimental_model_id} (${activeModelMeta.family})`
+                        : detectorPrediction?.experimental_model_id || 'None'}
                     </div>
                   </div>
                   <div className="p-2.5 bg-[#F4F6F9] border border-[#DCE2E8] rounded tabular-nums min-w-0">
@@ -1048,6 +1185,21 @@ export function DetectHallucinationView(props: DetectHallucinationViewProps) {
                     </div>
                   </div>
                 </div>
+
+                {activeModelMeta && (
+                  <div className="p-2.5 bg-[#F4F6F9] border border-[#DCE2E8] rounded font-mono text-[11px] break-all">
+                    Artifact: {activeModelMeta.model_id} | Embedding:{' '}
+                    {activeModelMeta.embedding_model || 'N/A'} | Calibration:{' '}
+                    {activeModelMeta.calibration?.status || 'UNAVAILABLE'} | Threshold:{' '}
+                    {activeModelMeta.threshold.selected_threshold.toFixed(4)} | Cohort:{' '}
+                    {activeModelMeta.training_sample_ids.length}/
+                    {activeModelMeta.validation_sample_ids.length}/
+                    {activeModelMeta.test_sample_ids.length}
+                    {activeModelMeta.model_artifact_fingerprint
+                      ? ` | Fingerprint: ${activeModelMeta.model_artifact_fingerprint.slice(0, 16)}`
+                      : ''}
+                  </div>
+                )}
 
                 {generationResult && (
                   <div className="p-2.5 bg-[#F4F6F9] border border-[#DCE2E8] rounded font-mono text-[11px] break-all">

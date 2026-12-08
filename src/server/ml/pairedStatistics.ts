@@ -280,8 +280,176 @@ export function computePairedDevUncertaintyAndPermutationControls(params: {
 
   const trainRecs = common.filter((r) => r.split_assignment === 'train');
   const valRecs = common.filter((r) => r.split_assignment === 'validation');
+  const valGroupCount = new Set(valRecs.map((r) => r.group_id)).size;
+  const valPosCount = valRecs.filter((r) => r.target_label === 1).length;
+  const hasSufficientStandardSplit =
+    trainRecs.length >= 6 &&
+    valRecs.length >= 4 &&
+    valGroupCount >= 2 &&
+    valPosCount > 0 &&
+    valPosCount < valRecs.length;
 
-  if (trainRecs.length < 6 || valRecs.length < 4) {
+  if (!hasSufficientStandardSplit) {
+    // Fallback strictly within surviving training-split records via leakage-free
+    // leave-one-group-out (grouped out-of-fold) cross-validation when validation split alone is incomplete.
+    // Strictly preserves both validation isolation and locked-test isolation.
+    const devGroupIds = Array.from(new Set(trainRecs.map((r) => r.group_id))).sort();
+    const devPosTotal = trainRecs.filter((r) => r.target_label === 1).length;
+    if (
+      trainRecs.length >= 10 &&
+      devGroupIds.length >= 3 &&
+      devPosTotal >= 2 &&
+      devPosTotal <= trainRecs.length - 2
+    ) {
+      const oofPredictions: Array<{
+        record: PersistedFeatureRecord;
+        group_id: string;
+        y_true: 0 | 1;
+        p_m4: number;
+        p_m6: number;
+        foldPrepM6: ReturnType<typeof fitPreprocessor>;
+        foldFitM6: ReturnType<typeof trainLogisticRegression>;
+      }> = [];
+
+      for (const heldOutGroup of devGroupIds) {
+        const foldTrain = trainRecs.filter((r) => r.group_id !== heldOutGroup);
+        const foldVal = trainRecs.filter((r) => r.group_id === heldOutGroup);
+        const foldPos = foldTrain.filter((r) => r.target_label === 1).length;
+        if (foldTrain.length < 6 || foldPos === 0 || foldPos === foldTrain.length) continue;
+
+        const foldPrepM4 = fitPreprocessor(foldTrain, 'M4-ST', 'strict_complete_case');
+        const foldPrepM6 = fitPreprocessor(foldTrain, 'M6-ST', 'strict_complete_case');
+        const yFoldTrain = foldTrain.map((r) => r.target_label as number);
+
+        const foldFitM4 = trainLogisticRegression(
+          foldTrain.map((r) => transformRecordWithPreprocessor(r, 'M4-ST', foldPrepM4).scaled_values),
+          yFoldTrain,
+          { alpha, maxIterations: 400, tolerance: 1e-7, classWeightPolicy: 'none' }
+        );
+        const foldFitM6 = trainLogisticRegression(
+          foldTrain.map((r) => transformRecordWithPreprocessor(r, 'M6-ST', foldPrepM6).scaled_values),
+          yFoldTrain,
+          { alpha, maxIterations: 400, tolerance: 1e-7, classWeightPolicy: 'none' }
+        );
+
+        for (const r of foldVal) {
+          const p4 = predictProbability(
+            transformRecordWithPreprocessor(r, 'M4-ST', foldPrepM4).scaled_values,
+            foldFitM4.weights,
+            foldFitM4.intercept
+          ).probability;
+          const p6 = predictProbability(
+            transformRecordWithPreprocessor(r, 'M6-ST', foldPrepM6).scaled_values,
+            foldFitM6.weights,
+            foldFitM6.intercept
+          ).probability;
+          oofPredictions.push({
+            record: r,
+            group_id: r.group_id,
+            y_true: r.target_label as 0 | 1,
+            p_m4: p4,
+            p_m6: p6,
+            foldPrepM6,
+            foldFitM6,
+          });
+        }
+      }
+
+      const oofGroupCount = new Set(oofPredictions.map((p) => p.group_id)).size;
+      const oofPos = oofPredictions.filter((p) => p.y_true === 1).length;
+      if (oofPredictions.length >= 10 && oofGroupCount >= 3 && oofPos > 0 && oofPos < oofPredictions.length) {
+        const oofBootstrap = computeGroupedPairedBootstrap({
+          predictions: oofPredictions.map(({ group_id, y_true, p_m4, p_m6 }) => ({
+            group_id,
+            y_true,
+            p_m4,
+            p_m6,
+          })),
+          numBootstrap,
+          seed,
+        });
+        oofBootstrap.reason = `Reproducible on-disk dev-train cohort (${oofPredictions.length} surviving train records across ${oofGroupCount} prompt groups via leakage-free grouped out-of-fold evaluation; validation & locked test partitions excluded; distinct from historical 63/24 protocol snapshot).`;
+
+        const oofY = oofPredictions.map((p) => p.y_true);
+        const obsM4Rep = evaluateBinaryPredictions({
+          splitName: 'dev_oof',
+          probabilitySource: 'raw_sigmoid',
+          yTrue: oofY,
+          probs: oofPredictions.map((p) => p.p_m4),
+          threshold: 0.5,
+        });
+        const obsM6Rep = evaluateBinaryPredictions({
+          splitName: 'dev_oof',
+          probabilitySource: 'raw_sigmoid',
+          yTrue: oofY,
+          probs: oofPredictions.map((p) => p.p_m6),
+          threshold: 0.5,
+        });
+
+        const rng = mulberry32(seed + 77);
+        const permutedLosses: number[] = [];
+        let obsBetterCount = 0;
+
+        for (let p = 0; p < numPermutations; p++) {
+          const permProbs: number[] = [];
+          let validAll = true;
+          for (const item of oofPredictions) {
+            const permRec = permuteWithinResponseAlignment(item.record, rng, lambda);
+            const tx = transformRecordWithPreprocessor(permRec, 'M6-ST', item.foldPrepM6);
+            if (!tx.valid) {
+              validAll = false;
+              break;
+            }
+            permProbs.push(
+              predictProbability(tx.scaled_values, item.foldFitM6.weights, item.foldFitM6.intercept)
+                .probability
+            );
+          }
+          if (!validAll) continue;
+          const permRep = evaluateBinaryPredictions({
+            splitName: 'dev_oof_perm',
+            probabilitySource: 'raw_sigmoid',
+            yTrue: oofY,
+            probs: permProbs,
+            threshold: 0.5,
+          });
+          if (permRep.log_loss !== null) {
+            permutedLosses.push(permRep.log_loss);
+            if (obsM6Rep.log_loss !== null && obsM6Rep.log_loss < permRep.log_loss) {
+              obsBetterCount++;
+            }
+          }
+        }
+
+        const permMean =
+          permutedLosses.length > 0
+            ? parseFloat((permutedLosses.reduce((a, b) => a + b, 0) / permutedLosses.length).toFixed(6))
+            : null;
+        const obsLL = obsM6Rep.log_loss;
+        const deltaPerm =
+          permMean !== null && obsLL !== null ? parseFloat((permMean - obsLL).toFixed(6)) : null;
+
+        return {
+          paired_bootstrap: oofBootstrap,
+          alignment_permutation: {
+            available: permutedLosses.length > 0,
+            reason: `Reproducible on-disk dev control (${oofPredictions.length} surviving dev records across ${oofGroupCount} prompt groups, grouped out-of-fold): shuffles structural alignment T_t across units t >= 1 within each held-out dev response while keeping marginal B invariant. Locked test partition excluded.`,
+            permutation_count: permutedLosses.length,
+            val_sample_count: oofPredictions.length,
+            val_group_count: oofGroupCount,
+            m4_val_log_loss: obsM4Rep.log_loss,
+            m6_observed_val_log_loss: obsLL,
+            m6_permuted_val_log_loss_mean: permMean,
+            delta_ll_permuted_minus_observed: deltaPerm,
+            proportion_observed_beats_permuted:
+              permutedLosses.length > 0
+                ? parseFloat((obsBetterCount / permutedLosses.length).toFixed(4))
+                : null,
+          },
+        };
+      }
+    }
+
     return {
       paired_bootstrap: {
         available: false,

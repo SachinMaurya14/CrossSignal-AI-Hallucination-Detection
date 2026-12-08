@@ -48,14 +48,14 @@ export interface ModelDescriptor {
   probeNotes: string | null;
 }
 
-export const DEFAULT_GENERATION_MODEL = 'gemini-3.8-flash';
+export const DEFAULT_GENERATION_MODEL = 'gemini-3.5-flash';
 export const DEFAULT_EMBEDDING_MODEL = 'gemini-embedding-2';
 
 const BASE_GENERATION_MODELS: ModelDescriptor[] = [
   {
-    id: 'gemini-3.8-flash',
-    name: 'Gemini 3.8 Flash',
-    description: 'Configured baseline generation model. Capability reflects live observations.',
+    id: 'gemini-3.5-flash',
+    name: 'Gemini 3.5 Flash',
+    description: 'Live-verified general-purpose Gemini 3.5 Flash generation model.',
     type: 'generation',
     supportsLogprobs: null,
     logprobsStatus: 'unverified',
@@ -68,9 +68,24 @@ const BASE_GENERATION_MODELS: ModelDescriptor[] = [
     probeNotes: 'Capability not yet probed in this server process.',
   },
   {
+    id: 'gemini-3.5-flash-lite',
+    name: 'Gemini 3.5 Flash Lite',
+    description: 'Lightweight Gemini 3.5 Flash-Lite generation model.',
+    type: 'generation',
+    supportsLogprobs: null,
+    logprobsStatus: 'unverified',
+    generationStatus: 'unverified',
+    recommended: false,
+    verifiedInEnvironment: false,
+    observationScope: 'unverified',
+    lastProbedAt: null,
+    historicalProbedAt: null,
+    probeNotes: 'Capability not yet probed in this server process.',
+  },
+  {
     id: 'gemini-4-hydrogen',
     name: 'Gemini 4 Hydrogen (Flash)',
-    description: 'Current Gemini 4 Flash generation model.',
+    description: 'Gemini 4 Flash generation model.',
     type: 'generation',
     supportsLogprobs: null,
     logprobsStatus: 'unverified',
@@ -98,9 +113,24 @@ const BASE_GENERATION_MODELS: ModelDescriptor[] = [
     probeNotes: 'Capability not yet probed in this server process.',
   },
   {
+    id: 'gemini-3.8-flash',
+    name: 'Gemini 3.8 Flash',
+    description: 'Gemini 3.8 Flash generation model. Capability reflects live observations.',
+    type: 'generation',
+    supportsLogprobs: null,
+    logprobsStatus: 'unverified',
+    generationStatus: 'unverified',
+    recommended: false,
+    verifiedInEnvironment: false,
+    observationScope: 'unverified',
+    lastProbedAt: null,
+    historicalProbedAt: null,
+    probeNotes: 'Capability not yet probed in this server process.',
+  },
+  {
     id: 'gemini-3.1-pro-preview',
     name: 'Gemini 3.1 Pro (Preview)',
-    description: 'Advanced reasoning generation model.',
+    description: 'Advanced reasoning generation model (requires billing-enabled quota).',
     type: 'generation',
     supportsLogprobs: null,
     logprobsStatus: 'unverified',
@@ -200,6 +230,10 @@ function ensureHistoricalCapabilitiesLoaded(cachePath: string = DEFAULT_CAPABILI
           : typeof entry.historicalProbedAt === 'string'
           ? entry.historicalProbedAt
           : null;
+      const cleanedHistoricalNote =
+        typeof entry.probeNotes === 'string'
+          ? entry.probeNotes.replace(/^(?:\[Historical [^\]]+\]\s*)+/, '').trim()
+          : '';
       // Preserve historical timestamp & rejected logprob knowledge while keeping
       // current-process verification strictly false until observed in this process.
       runtimeObservations.set(modelId, {
@@ -217,8 +251,8 @@ function ensureHistoricalCapabilitiesLoaded(cachePath: string = DEFAULT_CAPABILI
         lastProbedAt: null,
         historicalProbedAt: histTs,
         probeNotes: histTs
-          ? `[Historical ${histTs}] ${String(entry.probeNotes || 'Previously observed.')}`
-          : entry.probeNotes ?? null,
+          ? `[Historical ${histTs}] ${cleanedHistoricalNote || 'Previously observed.'}`
+          : cleanedHistoricalNote || null,
       });
     }
   } catch {
@@ -301,20 +335,41 @@ export function getEffectiveModelsSnapshot(): {
   const generation_models = merge(SUPPORTED_GENERATION_MODELS);
   const embedding_models = merge(SUPPORTED_EMBEDDING_MODELS);
 
-  // Select preferred default generation model based on live verification:
-  // If DEFAULT_GENERATION_MODEL is verified supported in current process, keep it;
-  // otherwise if another model (e.g., gemini-4-hydrogen or gemini-3.1-flash-lite) is
-  // verified supported in the current process while DEFAULT_GENERATION_MODEL is not, prefer it.
+  // Select preferred default generation model based on live or historical verification:
+  // 1. Prefer a model verified supported in the current process (following preferredOrder).
+  // 2. Otherwise, if DEFAULT_GENERATION_MODEL is unverified, prefer a historically verified
+  //    responsive generation provider (e.g. gemini-4-hydrogen) without falsifying
+  //    current-process verifiedInEnvironment flags.
+  const preferredOrder = [
+    'gemini-3.5-flash',
+    'gemini-3.5-flash-lite',
+    'gemini-4-hydrogen',
+    'gemini-3.1-flash-lite',
+    'gemini-3.8-flash',
+    'gemini-3.1-pro-preview',
+  ];
   const defaultEntry = generation_models.find((m) => m.id === DEFAULT_GENERATION_MODEL);
   let effectiveDefault = DEFAULT_GENERATION_MODEL;
-  if (!(defaultEntry?.verifiedInEnvironment && defaultEntry.generationStatus === 'supported')) {
-    const preferredOrder = ['gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.1-flash-lite', 'gemini-3.1-pro-preview'];
-    for (const candidateId of preferredOrder) {
-      const found = generation_models.find((m) => m.id === candidateId);
-      if (found?.verifiedInEnvironment && found.generationStatus === 'supported') {
-        effectiveDefault = found.id;
-        break;
-      }
+
+  const currentVerified = preferredOrder
+    .map((id) => generation_models.find((m) => m.id === id))
+    .find((m) => m?.verifiedInEnvironment && m.generationStatus === 'supported');
+
+  if (currentVerified) {
+    effectiveDefault = currentVerified.id;
+  } else if (!(defaultEntry?.verifiedInEnvironment && defaultEntry.generationStatus === 'supported')) {
+    const historicallyVerified = preferredOrder
+      .map((id) => generation_models.find((m) => m.id === id))
+      .find(
+        (m) =>
+          m?.observationScope === 'historical' &&
+          m.historicalProbedAt !== null &&
+          typeof m.probeNotes === 'string' &&
+          /verified/i.test(m.probeNotes) &&
+          !/404|quota|failed|high demand|model unavailable/i.test(m.probeNotes)
+      );
+    if (historicallyVerified) {
+      effectiveDefault = historicallyVerified.id;
     }
   }
 

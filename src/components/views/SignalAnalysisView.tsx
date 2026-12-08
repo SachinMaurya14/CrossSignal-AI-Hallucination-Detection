@@ -129,6 +129,15 @@ export function SignalAnalysisView({
   const activeDyn = dynamics.find((d) => d.unit_index === activeUnit?.unit_index) || dynamics[0];
   const unusualCount = rValues.filter((v) => v >= UNUSUAL_PATTERN_THRESHOLD).length;
 
+  const axisTickStep = dynamics.length > 14 ? Math.ceil(dynamics.length / 10) : 1;
+  const shouldShowAxisTick = (idx: number): boolean => {
+    if (dynamics.length <= 14) return true;
+    if (idx === safeIdx) return true;
+    if (Math.abs(idx - safeIdx) === 1) return false;
+    if (idx === 0 || idx === dynamics.length - 1) return true;
+    return idx % axisTickStep === 0;
+  };
+
   return (
     <div className="space-y-6 min-w-0">
       {/* Header Summary Strip */}
@@ -266,17 +275,19 @@ export function SignalAnalysisView({
                       height={plotH + padB}
                       fill="transparent"
                     />
-                    <text
-                      x={cx}
-                      y={height - 8}
-                      textAnchor="middle"
-                      fill={isSelected ? '#162638' : '#64748B'}
-                      fontWeight={isSelected ? '700' : '400'}
-                      fontSize="10"
-                      fontFamily="Arial, Helvetica, sans-serif"
-                    >
-                      S{d.unit_index + 1}
-                    </text>
+                    {shouldShowAxisTick(idx) && (
+                      <text
+                        x={cx}
+                        y={height - 8}
+                        textAnchor="middle"
+                        fill={isSelected ? '#162638' : '#64748B'}
+                        fontWeight={isSelected ? '700' : '400'}
+                        fontSize="10"
+                        fontFamily="Arial, Helvetica, sans-serif"
+                      >
+                        S{d.unit_index + 1}
+                      </text>
+                    )}
                     {d.U_semantic !== null && (
                       <>
                         {isSelected && (
@@ -420,17 +431,19 @@ export function SignalAnalysisView({
                       height={plotH + padB}
                       fill="transparent"
                     />
-                    <text
-                      x={cx}
-                      y={height - 8}
-                      textAnchor="middle"
-                      fill={isSelected ? '#162638' : '#64748B'}
-                      fontWeight={isSelected ? '700' : '400'}
-                      fontSize="10"
-                      fontFamily="Arial, Helvetica, sans-serif"
-                    >
-                      S{d.unit_index + 1}
-                    </text>
+                    {shouldShowAxisTick(idx) && (
+                      <text
+                        x={cx}
+                        y={height - 8}
+                        textAnchor="middle"
+                        fill={isSelected ? '#162638' : '#64748B'}
+                        fontWeight={isSelected ? '700' : '400'}
+                        fontSize="10"
+                        fontFamily="Arial, Helvetica, sans-serif"
+                      >
+                        S{d.unit_index + 1}
+                      </text>
+                    )}
                     {d.R_composite !== null && (
                       <>
                         {isSelected && (

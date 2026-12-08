@@ -11,7 +11,9 @@ import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import zlib from 'zlib';
 import { GoogleGenAI } from '@google/genai';
+import { resolveServerGeminiApiKey } from '../credentials.ts';
 import { SemanticSignalValue, SentenceUnit } from '../types.ts';
 import {
   ALLOWED_EMBEDDING_MODEL_IDS,
@@ -36,6 +38,18 @@ export interface CachedEmbeddingEntry {
   cached_at: string;
 }
 
+interface ConsolidatedEmbeddingBundle {
+  bundle_schema_version: '1.0.0';
+  model: string;
+  updated_at: string;
+  entries: Record<string, CachedEmbeddingEntry>;
+}
+
+const inMemoryBundleCache = new Map<
+  string,
+  { mtimeMs: number; entries: Map<string, CachedEmbeddingEntry> }
+>();
+
 export function sanitizePathSegment(seg: string): string {
   if (!seg || seg === '.' || seg === '..' || seg.includes('..') || seg.includes('/') || seg.includes('\\')) {
     throw new Error(`Invalid path segment "${seg}".`);
@@ -59,11 +73,15 @@ export function isValidEmbeddingVector(vec: unknown): vec is number[] {
   );
 }
 
-function writeFileAtomic(targetPath: string, content: string): void {
+function writeBufferAtomic(targetPath: string, content: Buffer | string): void {
   const dir = path.dirname(targetPath);
   fs.mkdirSync(dir, { recursive: true });
   const tmpPath = `${targetPath}.tmp.${process.pid}.${crypto.randomBytes(4).toString('hex')}`;
-  fs.writeFileSync(tmpPath, content, 'utf8');
+  if (typeof content === 'string') {
+    fs.writeFileSync(tmpPath, content, 'utf8');
+  } else {
+    fs.writeFileSync(tmpPath, content);
+  }
   fs.renameSync(tmpPath, targetPath);
 }
 
@@ -78,12 +96,89 @@ function resolveCacheFilePath(baseDir: string, modelName: string, textHash: stri
   return target;
 }
 
+function resolveCacheBundlePath(baseDir: string, modelName: string): string {
+  const resolvedBase = path.resolve(baseDir);
+  const safeModel = sanitizePathSegment(modelName);
+  const target = path.resolve(resolvedBase, `${safeModel}.bundle.json.gz`);
+  if (!target.startsWith(resolvedBase + path.sep)) {
+    throw new Error('Path traversal rejected in embedding bundle path resolution.');
+  }
+  return target;
+}
+
+function loadBundleEntries(
+  modelName: string,
+  cacheDir: string = DEFAULT_EMBEDDING_CACHE_DIR
+): Map<string, CachedEmbeddingEntry> {
+  const bundlePath = resolveCacheBundlePath(cacheDir, modelName);
+  if (!fs.existsSync(bundlePath)) {
+    return new Map();
+  }
+  try {
+    const stat = fs.statSync(bundlePath);
+    const cached = inMemoryBundleCache.get(bundlePath);
+    if (cached && cached.mtimeMs === stat.mtimeMs) {
+      return cached.entries;
+    }
+    const rawJson = zlib.gunzipSync(fs.readFileSync(bundlePath)).toString('utf8');
+    const parsed = JSON.parse(rawJson) as Partial<ConsolidatedEmbeddingBundle>;
+    const entries = new Map<string, CachedEmbeddingEntry>();
+    if (parsed?.entries && typeof parsed.entries === 'object') {
+      for (const [hash, ent] of Object.entries(parsed.entries)) {
+        if (
+          ent &&
+          ent.model === modelName &&
+          ent.text_sha256 === hash &&
+          isValidEmbeddingVector(ent.vector) &&
+          ent.vector.length === ent.dimension
+        ) {
+          entries.set(hash, ent);
+        }
+      }
+    }
+    inMemoryBundleCache.set(bundlePath, { mtimeMs: stat.mtimeMs, entries });
+    return entries;
+  } catch {
+    return new Map();
+  }
+}
+
+function persistBundleEntries(
+  modelName: string,
+  entries: Map<string, CachedEmbeddingEntry>,
+  cacheDir: string = DEFAULT_EMBEDDING_CACHE_DIR
+): void {
+  const bundlePath = resolveCacheBundlePath(cacheDir, modelName);
+  const obj: Record<string, CachedEmbeddingEntry> = {};
+  for (const k of Array.from(entries.keys()).sort()) {
+    obj[k] = entries.get(k)!;
+  }
+  const payload: ConsolidatedEmbeddingBundle = {
+    bundle_schema_version: '1.0.0',
+    model: modelName,
+    updated_at: new Date().toISOString(),
+    entries: obj,
+  };
+  const gz = zlib.gzipSync(Buffer.from(JSON.stringify(payload), 'utf8'), { level: 6 });
+  writeBufferAtomic(bundlePath, gz);
+  try {
+    const stat = fs.statSync(bundlePath);
+    inMemoryBundleCache.set(bundlePath, { mtimeMs: stat.mtimeMs, entries });
+  } catch {
+    // Non-fatal
+  }
+}
+
 export function readCachedEmbedding(
   modelName: string,
   textHash: string,
   cacheDir: string = DEFAULT_EMBEDDING_CACHE_DIR
 ): CachedEmbeddingEntry | null {
   try {
+    const bundleEntries = loadBundleEntries(modelName, cacheDir);
+    const fromBundle = bundleEntries.get(textHash);
+    if (fromBundle) return fromBundle;
+
     const filePath = resolveCacheFilePath(cacheDir, modelName, textHash);
     if (!fs.existsSync(filePath)) return null;
     const raw = JSON.parse(fs.readFileSync(filePath, 'utf8')) as CachedEmbeddingEntry;
@@ -102,15 +197,109 @@ export function readCachedEmbedding(
   }
 }
 
+export function writeCachedEmbeddingsBatch(
+  newEntries: CachedEmbeddingEntry[],
+  cacheDir: string = DEFAULT_EMBEDDING_CACHE_DIR
+): void {
+  if (newEntries.length === 0) return;
+  const byModel = new Map<string, CachedEmbeddingEntry[]>();
+  for (const entry of newEntries) {
+    if (!isValidEmbeddingVector(entry.vector)) {
+      throw new Error('Cannot cache invalid or non-finite embedding vector.');
+    }
+    const arr = byModel.get(entry.model) || [];
+    arr.push(entry);
+    byModel.set(entry.model, arr);
+  }
+  for (const [modelName, list] of byModel.entries()) {
+    const existing = new Map(loadBundleEntries(modelName, cacheDir));
+    for (const entry of list) {
+      existing.set(entry.text_sha256, entry);
+    }
+    persistBundleEntries(modelName, existing, cacheDir);
+  }
+}
+
 export function writeCachedEmbedding(
   entry: CachedEmbeddingEntry,
   cacheDir: string = DEFAULT_EMBEDDING_CACHE_DIR
 ): void {
-  if (!isValidEmbeddingVector(entry.vector)) {
-    throw new Error('Cannot cache invalid or non-finite embedding vector.');
+  writeCachedEmbeddingsBatch([entry], cacheDir);
+}
+
+/**
+ * Compacts legacy per-sentence JSON files under <cacheDir>/<model>/*.json into a single
+ * gzipped bundle file <cacheDir>/<model>.bundle.json.gz and removes redundant per-unit files.
+ */
+export function compactEmbeddingCache(
+  modelName: string,
+  cacheDir: string = DEFAULT_EMBEDDING_CACHE_DIR
+): {
+  model: string;
+  total_bundled_entries: number;
+  removed_legacy_files: number;
+  bundle_path: string;
+  bundle_bytes: number;
+} {
+  const resolvedBase = path.resolve(cacheDir);
+  const safeModel = sanitizePathSegment(modelName);
+  const legacyDir = path.resolve(resolvedBase, safeModel);
+  const entries = new Map(loadBundleEntries(modelName, cacheDir));
+  const removableFiles: string[] = [];
+
+  if (legacyDir.startsWith(resolvedBase + path.sep) && fs.existsSync(legacyDir)) {
+    const files = fs.readdirSync(legacyDir).filter((f) => f.endsWith('.json') && !f.includes('.tmp.'));
+    for (const file of files) {
+      const full = path.resolve(legacyDir, file);
+      if (!full.startsWith(legacyDir + path.sep)) continue;
+      try {
+        const raw = JSON.parse(fs.readFileSync(full, 'utf8')) as CachedEmbeddingEntry;
+        if (
+          raw &&
+          raw.model === modelName &&
+          typeof raw.text_sha256 === 'string' &&
+          isValidEmbeddingVector(raw.vector) &&
+          raw.vector.length === raw.dimension
+        ) {
+          entries.set(raw.text_sha256, raw);
+          removableFiles.push(full);
+        }
+      } catch {
+        // Ignore corrupt legacy entry
+      }
+    }
   }
-  const filePath = resolveCacheFilePath(cacheDir, entry.model, entry.text_sha256);
-  writeFileAtomic(filePath, JSON.stringify(entry));
+
+  const bundlePath = resolveCacheBundlePath(cacheDir, modelName);
+  if (entries.size > 0) {
+    persistBundleEntries(modelName, entries, cacheDir);
+  }
+
+  let removed = 0;
+  for (const full of removableFiles) {
+    try {
+      fs.unlinkSync(full);
+      removed++;
+    } catch {
+      // Non-fatal
+    }
+  }
+  try {
+    if (fs.existsSync(legacyDir) && fs.readdirSync(legacyDir).length === 0) {
+      fs.rmdirSync(legacyDir);
+    }
+  } catch {
+    // Non-fatal
+  }
+
+  const bundleBytes = fs.existsSync(bundlePath) ? fs.statSync(bundlePath).size : 0;
+  return {
+    model: modelName,
+    total_bundled_entries: entries.size,
+    removed_legacy_files: removed,
+    bundle_path: bundlePath,
+    bundle_bytes: bundleBytes,
+  };
 }
 
 export interface CachedSemanticExtractionResult {
@@ -224,7 +413,7 @@ export async function extractSemanticDynamicsWithCache(
       fetchedVectors = await options.embedTextsFn(missTexts, modelName);
       apiCalls = 1;
     } else {
-      const apiKey = options?.apiKey || process.env.GEMINI_API_KEY;
+      const apiKey = resolveServerGeminiApiKey(options?.apiKey);
       if (!apiKey) {
         const keyErr = new Error(
           'GEMINI_API_KEY is not configured in server environment. Cannot extract semantic embeddings for uncached units.'
@@ -282,25 +471,24 @@ export async function extractSemanticDynamicsWithCache(
       );
     }
 
-    // Persist newly fetched embeddings atomically to disk
+    // Persist newly fetched embeddings atomically to disk in one consolidated bundle write
     const nowIso = new Date().toISOString();
+    const batchToPersist: CachedEmbeddingEntry[] = [];
     for (let m = 0; m < missTexts.length; m++) {
       const vec = fetchedVectors[m];
       if (!isValidEmbeddingVector(vec)) {
         throw new Error(`Invalid non-finite embedding vector returned for miss index ${m}.`);
       }
-      writeCachedEmbedding(
-        {
-          cache_schema_version: '1.0.0',
-          model: modelName,
-          text_sha256: missHashes[m],
-          dimension: vec.length,
-          vector: vec,
-          cached_at: nowIso,
-        },
-        cacheDir
-      );
+      batchToPersist.push({
+        cache_schema_version: '1.0.0',
+        model: modelName,
+        text_sha256: missHashes[m],
+        dimension: vec.length,
+        vector: vec,
+        cached_at: nowIso,
+      });
     }
+    writeCachedEmbeddingsBatch(batchToPersist, cacheDir);
 
     // Populate resolvedVectors for all missed units
     for (let i = 0; i < units.length; i++) {

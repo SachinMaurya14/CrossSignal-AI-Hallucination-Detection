@@ -9,6 +9,9 @@
 import dotenv from 'dotenv';
 dotenv.config();
 
+import { initializeServerGeminiCredentials } from './src/server/credentials.ts';
+initializeServerGeminiCredentials();
+
 import express, { NextFunction, Request, Response } from 'express';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -18,7 +21,19 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const app = express();
-const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 3000;
+app.set('trust proxy', 1);
+
+function resolveServerPort(): number {
+  const portFlagIdx = process.argv.indexOf('--port');
+  if (portFlagIdx !== -1 && process.argv[portFlagIdx + 1]) {
+    const parsed = parseInt(process.argv[portFlagIdx + 1], 10);
+    if (Number.isFinite(parsed) && parsed > 0) return parsed;
+  }
+  const envPort = process.env.PORT ? parseInt(process.env.PORT, 10) : 3000;
+  return Number.isFinite(envPort) && envPort > 0 ? envPort : 3000;
+}
+
+const PORT = resolveServerPort();
 const IS_PROD = process.env.NODE_ENV === 'production';
 
 // Dataset import supports up to 20 MB raw_text inside JSON envelope (25 MB ceiling).
@@ -35,20 +50,48 @@ app.use('/api/research/backup/import', express.json({ limit: '150mb' }));
 // Standard API request body parser (2 MB ceiling)
 app.use(express.json({ limit: '2mb' }));
 
-// Request timeout guard (30 seconds)
+// Disable caching & handle safe same-origin/preview preflight requests on all /api routes
+app.use('/api', (req: Request, res: Response, next: NextFunction) => {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+  res.setHeader('Pragma', 'no-cache');
+  res.setHeader('Expires', '0');
+
+  const origin = req.headers.origin;
+  if (
+    origin &&
+    (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin) ||
+      /^https:\/\/[a-z0-9-]+\.[a-z0-9-]+\.run\.app$/i.test(origin) ||
+      /^https:\/\/[a-z0-9.-]*google\.com$/i.test(origin))
+  ) {
+    res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Vary', 'Origin');
+    res.setHeader('Access-Control-Allow-Credentials', 'true');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Accept');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS');
+  }
+
+  if (req.method === 'OPTIONS') {
+    res.status(204).end();
+    return;
+  }
+  next();
+});
+
+// Request timeout guard (90 seconds to accommodate legitimate single-pass LLM generation latency)
 app.use((req: Request, res: Response, next: NextFunction) => {
   const timer = setTimeout(() => {
     if (!res.headersSent) {
       res.status(504).json({
         error: {
           code: 'SERVER_TIMEOUT',
-          message: 'The server-side operation timed out after 30 seconds.',
+          message: 'The server-side operation timed out after 90 seconds.',
         },
       });
     }
-  }, 30000);
+  }, 90000);
 
   res.on('finish', () => clearTimeout(timer));
+  res.on('close', () => clearTimeout(timer));
   next();
 });
 

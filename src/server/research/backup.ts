@@ -379,7 +379,7 @@ function walkSubdirectoryFiles(
       if (ent.isDirectory()) {
         recurse(full, nextRel);
       } else if (ent.isFile()) {
-        if (!ent.name.endsWith('.json')) continue;
+        if (!ent.name.endsWith('.json') && !ent.name.endsWith('.json.gz')) continue;
         const data = fs.readFileSync(full);
         const archivePath = `${archivePrefix}/${nextRel}`;
         collected.push({ archivePath, category, data });
@@ -598,12 +598,19 @@ export function importResearchBackupArchive(
     if (actualSha !== item.sha256) {
       throw new Error(`CHECKSUM_MISMATCH: SHA-256 verification failed for "${cleanArchPath}".`);
     }
-    // Verify valid JSON for all restored .json artifacts
+    // Verify valid JSON for all restored .json and .json.gz artifacts
     if (cleanArchPath.endsWith('.json')) {
       try {
         JSON.parse(data.toString('utf8'));
       } catch {
         throw new Error(`BACKUP_INTEGRITY_ERROR: Corrupt JSON content inside "${cleanArchPath}".`);
+      }
+    } else if (cleanArchPath.endsWith('.json.gz')) {
+      try {
+        const gunzipped = zlib.gunzipSync(data);
+        JSON.parse(gunzipped.toString('utf8'));
+      } catch {
+        throw new Error(`BACKUP_INTEGRITY_ERROR: Corrupt gzipped JSON content inside "${cleanArchPath}".`);
       }
     }
 

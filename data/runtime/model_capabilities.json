@@ -7,7 +7,7 @@
     "observationScope": "historical",
     "lastProbedAt": null,
     "historicalProbedAt": "2026-12-04T14:59:13.175Z",
-    "probeNotes": "[Historical 2026-12-04T14:59:13.175Z] [Historical 2026-12-04T14:59:13.175Z] [Historical 2026-12-04T14:59:13.175Z] [Historical 2026-12-04T14:59:13.175Z] Live base generation verified (skipped known unsupported responseLogprobs probe)."
+    "probeNotes": "[Historical 2026-12-04T14:59:13.175Z] Live base generation verified (skipped known unsupported responseLogprobs probe)."
   },
   "gemini-3.1-flash-lite": {
     "supportsLogprobs": false,
@@ -17,16 +17,56 @@
     "observationScope": "historical",
     "lastProbedAt": null,
     "historicalProbedAt": "2026-12-04T15:04:58.758Z",
-    "probeNotes": "[Historical 2026-12-04T15:04:58.758Z] [Historical 2026-12-04T15:04:58.758Z] [Historical 2026-12-04T15:04:58.758Z] [Historical 2026-12-04T15:04:58.758Z] Verified live single-pass generation (confidence logprobs unavailable or not requested)."
+    "probeNotes": "[Historical 2026-12-04T15:04:58.758Z] Verified live single-pass generation (confidence logprobs unavailable or not requested)."
   },
   "gemini-embedding-2": {
     "supportsLogprobs": false,
     "logprobsStatus": "unsupported",
+    "generationStatus": "unverified",
+    "verifiedInEnvironment": false,
+    "observationScope": "historical",
+    "lastProbedAt": null,
+    "historicalProbedAt": "2026-12-08T14:39:50.581Z",
+    "probeNotes": "[Historical 2026-12-08T14:39:50.581Z] Verified live batch embedContent (3072 dimensions)."
+  },
+  "gemini-3.1-pro-preview": {
+    "supportsLogprobs": null,
+    "logprobsStatus": "unverified",
+    "generationStatus": "unverified",
+    "verifiedInEnvironment": false,
+    "observationScope": "historical",
+    "lastProbedAt": null,
+    "historicalProbedAt": "2026-12-08T14:40:03.282Z",
+    "probeNotes": "[Historical 2026-12-08T14:40:03.282Z] API quota limit reached or requires billing-enabled project (429 RESOURCE_EXHAUSTED)."
+  },
+  "gemini-2.5-flash": {
+    "supportsLogprobs": null,
+    "logprobsStatus": "unverified",
+    "generationStatus": "unverified",
+    "verifiedInEnvironment": false,
+    "observationScope": "historical",
+    "lastProbedAt": null,
+    "historicalProbedAt": "2026-12-08T15:08:01.749Z",
+    "probeNotes": "[Historical 2026-12-08T15:08:01.749Z] Model unavailable (404): {\"error\":{\"code\":404,\"message\":\"This model models/gemini-2.5-flash is no longer available to new users. Please update your code to use model"
+  },
+  "gemini-2.5-flash-lite": {
+    "supportsLogprobs": null,
+    "logprobsStatus": "unverified",
+    "generationStatus": "unverified",
+    "verifiedInEnvironment": false,
+    "observationScope": "historical",
+    "lastProbedAt": null,
+    "historicalProbedAt": "2026-12-08T15:08:01.873Z",
+    "probeNotes": "[Historical 2026-12-08T15:08:01.873Z] Model unavailable (404): {\"error\":{\"code\":404,\"message\":\"This model models/gemini-2.5-flash-lite is no longer available to new users. Please update your code to use"
+  },
+  "gemini-3.5-flash": {
+    "supportsLogprobs": null,
+    "logprobsStatus": "unverified",
     "generationStatus": "supported",
     "verifiedInEnvironment": true,
     "observationScope": "current_process",
-    "lastProbedAt": "2026-12-08T12:48:08.193Z",
-    "historicalProbedAt": "2026-12-08T12:37:55.205Z",
-    "probeNotes": "Verified live batch embedContent (3072 dimensions)."
+    "lastProbedAt": "2026-12-08T15:43:11.348Z",
+    "historicalProbedAt": "2026-12-08T15:28:58.182Z",
+    "probeNotes": "Verified live single-pass generation (confidence logprobs unavailable or not requested)."
   }
 }

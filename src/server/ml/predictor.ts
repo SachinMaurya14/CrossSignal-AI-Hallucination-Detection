@@ -108,10 +108,17 @@ export function predictWithArtifact(params: {
     ? `Cross-domain notice: Model was trained on "${artifact.dataset_name}" (${artifact.dataset_origin_type}). Live open-domain single-pass generations may differ in distribution and prevalence; treat probability strictly as an estimated hallucination risk signal.`
     : `Evaluated outside original training dataset "${artifact.dataset_name}" (${artifact.dataset_origin_type}); verify benchmark comparability before reporting.`;
 
-  // Embedding model compatibility guard
+  // Embedding model compatibility guard (only applies to models requiring semantic embeddings)
+  const requiresSemanticEmbeddings = spec.feature_columns.some(
+    (col) => col.startsWith('B_semantic_') || col.startsWith('R_')
+  );
   const inputEmbeddingModel =
     featureRecord?.embedding_model || sampleContext?.embedding_model || null;
-  if (inputEmbeddingModel && inputEmbeddingModel !== artifact.embedding_model) {
+  if (
+    requiresSemanticEmbeddings &&
+    inputEmbeddingModel &&
+    inputEmbeddingModel !== artifact.embedding_model
+  ) {
     return {
       status: 'INCOMPATIBLE_MODEL',
       status_reason: `Embedding model mismatch: predictor extracted with "${inputEmbeddingModel}", but model artifact was trained on "${artifact.embedding_model}".`,

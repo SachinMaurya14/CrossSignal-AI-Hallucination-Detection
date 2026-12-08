@@ -1643,6 +1643,160 @@ export function recoverJobArtifactsFromCache(
 }
 
 /**
+ * Recovers missing RECOVERY_REQUIRED records strictly within non-test development splits
+ * (train/validation) by pre-warming uncached sentence embeddings in large batches (up to 80 texts/call)
+ * and re-running deterministic cache reconstruction. Strictly never touches locked test records.
+ */
+export async function recoverJobDevCohortWithBatchedEmbeddings(
+  jobId: string,
+  options?: {
+    batchSize?: number;
+    jobsDir?: string;
+    featuresDir?: string;
+    cacheDir?: string;
+  }
+): Promise<{
+  job_id: string;
+  target_dev_recovery_samples: number;
+  unique_sentences_embedded: number;
+  embedding_api_calls: number;
+  llm_generation_calls: 0;
+  recovered_count: number;
+  remaining_recovery_required: number;
+  validated_on_disk: number;
+}> {
+  const jobsDir = options?.jobsDir || DEFAULT_JOBS_DIR;
+  const featuresDir = options?.featuresDir || DEFAULT_FEATURES_DIR;
+  const cacheDir = options?.cacheDir || DEFAULT_EMBEDDING_CACHE_DIR;
+  const batchSize = Math.max(10, Math.min(100, options?.batchSize ?? 80));
+
+  const job = inMemoryJobs.get(jobId);
+  const states = inMemorySampleStates.get(jobId);
+  if (!job || !states) {
+    throw new Error(`Batch job "${jobId}" not found.`);
+  }
+
+  // First try pure offline cache/sibling recovery (0 API calls)
+  const initialOffline = recoverJobArtifactsFromCache(jobId, { jobsDir, featuresDir, cacheDir });
+
+  const devRecoveryStates = states.filter(
+    (s) =>
+      s.status === 'RECOVERY_REQUIRED' &&
+      (s.split_assignment === 'train' || s.split_assignment === 'validation')
+  );
+
+  if (devRecoveryStates.length === 0) {
+    return {
+      job_id: jobId,
+      target_dev_recovery_samples: 0,
+      unique_sentences_embedded: 0,
+      embedding_api_calls: 0,
+      llm_generation_calls: 0,
+      recovered_count: initialOffline.recovered_count,
+      remaining_recovery_required: initialOffline.remaining_recovery_required,
+      validated_on_disk: initialOffline.validated_on_disk,
+    };
+  }
+
+  const ds = getDataset(job.dataset_id);
+  if (!ds) {
+    throw new Error(`Dataset "${job.dataset_id}" not found for dev cohort recovery.`);
+  }
+  const recordById = new Map(ds.records.map((r) => [r.sample_id, r]));
+
+  // Deduplicate all uncached sentence texts across target dev records
+  const missTextByHash = new Map<string, string>();
+  for (const st of devRecoveryStates) {
+    const rec = recordById.get(st.sample_id);
+    if (!rec) continue;
+    const units = segmentResponse(rec.response_text);
+    for (const u of units) {
+      const h = computeTextSha256(u.text);
+      if (!missTextByHash.has(h) && !readCachedEmbedding(job.embedding_model, h, cacheDir)) {
+        missTextByHash.set(h, u.text);
+      }
+    }
+  }
+
+  const missEntries = Array.from(missTextByHash.entries());
+  let embeddingApiCalls = 0;
+
+  if (missEntries.length > 0) {
+    const { resolveServerGeminiApiKey } = await import('../credentials.ts');
+    const { GoogleGenAI } = await import('@google/genai');
+    const { isValidEmbeddingVector, writeCachedEmbeddingsBatch } = await import('./embeddingCache.ts');
+
+    const apiKey = resolveServerGeminiApiKey();
+    if (!apiKey) {
+      const err = new Error('GEMINI_API_KEY is not configured in server environment.');
+      (err as any).code = 'AUTHENTICATION_REQUIRED';
+      (err as any).statusCode = 401;
+      throw err;
+    }
+
+    const ai = new GoogleGenAI({
+      apiKey,
+      httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
+    });
+
+    const newlyCached: Array<{
+      cache_schema_version: '1.0.0';
+      model: string;
+      text_sha256: string;
+      dimension: number;
+      vector: number[];
+      cached_at: string;
+    }> = [];
+
+    for (let i = 0; i < missEntries.length; i += batchSize) {
+      const chunk = missEntries.slice(i, i + batchSize);
+      const contents = chunk.map(([, txt]) => ({ parts: [{ text: txt }] }));
+      const response = await ai.models.embedContent({
+        model: job.embedding_model,
+        contents,
+      });
+      embeddingApiCalls++;
+
+      const embs = response.embeddings;
+      if (!embs || !Array.isArray(embs) || embs.length !== chunk.length) {
+        throw new Error(
+          `Batch embedContent returned ${embs?.length ?? 0} embeddings for ${chunk.length} texts.`
+        );
+      }
+      const nowIso = new Date().toISOString();
+      for (let j = 0; j < chunk.length; j++) {
+        const vec = embs[j]?.values;
+        if (!isValidEmbeddingVector(vec)) {
+          throw new Error(`Invalid embedding vector returned at chunk index ${j}.`);
+        }
+        newlyCached.push({
+          cache_schema_version: '1.0.0',
+          model: job.embedding_model,
+          text_sha256: chunk[j][0],
+          dimension: vec.length,
+          vector: vec,
+          cached_at: nowIso,
+        });
+      }
+    }
+
+    writeCachedEmbeddingsBatch(newlyCached, cacheDir);
+  }
+
+  const finalRecovery = recoverJobArtifactsFromCache(jobId, { jobsDir, featuresDir, cacheDir });
+  return {
+    job_id: jobId,
+    target_dev_recovery_samples: devRecoveryStates.length,
+    unique_sentences_embedded: missEntries.length,
+    embedding_api_calls: embeddingApiCalls,
+    llm_generation_calls: 0,
+    recovered_count: initialOffline.recovered_count + finalRecovery.recovered_count,
+    remaining_recovery_required: finalRecovery.remaining_recovery_required,
+    validated_on_disk: finalRecovery.validated_on_disk,
+  };
+}
+
+/**
  * Restores persisted jobs from disk on startup, performs non-destructive offline cache recovery,
  * validates persisted artifacts, and marks any missing-artifact states truthfully as RECOVERY_REQUIRED.
  */

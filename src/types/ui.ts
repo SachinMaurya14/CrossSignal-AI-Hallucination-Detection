@@ -264,73 +264,108 @@ export interface ParsedApiError extends Error {
 }
 
 export async function apiFetchJson<T>(url: string, init?: RequestInit): Promise<T> {
-  const mergedHeaders = new Headers(init?.headers || {});
-  if (!mergedHeaders.has('Accept')) {
-    mergedHeaders.set('Accept', 'application/json');
-  }
-  const res = await fetch(url, {
-    credentials: 'same-origin',
-    ...init,
-    headers: mergedHeaders,
-  });
-  const contentType = (res.headers.get('content-type') || '').toLowerCase();
-  const rawBody = await res.text();
-  const trimmed = rawBody.trimStart();
+  const method = (init?.method || 'GET').toUpperCase();
+  const isIdempotentGet = method === 'GET' || method === 'HEAD';
+  const maxAttempts = isIdempotentGet ? 3 : 1;
 
-  const isPreviewCookieGate =
-    (res.redirected && res.url.includes('__cookie_check')) ||
-    rawBody.includes('__cookie_check') ||
-    rawBody.includes('_aistudio-iframe.js') ||
-    trimmed.toLowerCase().includes('<title>cookie check</title>');
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    const mergedHeaders = new Headers(init?.headers || {});
+    if (!mergedHeaders.has('Accept')) {
+      mergedHeaders.set('Accept', 'application/json');
+    }
 
-  if (isPreviewCookieGate) {
-    const err = new Error('Unable to connect to the analysis service.') as ParsedApiError;
-    err.code = 'PREVIEW_AUTH_COOKIE_REQUIRED';
-    err.actionable =
-      'Please allow cookies for this preview window or reload the page to complete session authentication.';
-    err.technicalDetail = `Preview reverse proxy intercepted ${url} with cookie verification HTML (HTTP ${res.status}).`;
-    err.status = res.status;
-    throw err;
-  }
-
-  if (
-    contentType.includes('text/html') ||
-    trimmed.startsWith('<!doctype') ||
-    trimmed.startsWith('<html') ||
-    trimmed.startsWith('<')
-  ) {
-    const err = new Error('Unable to connect to the analysis service.') as ParsedApiError;
-    err.code = 'UNEXPECTED_HTML_RESPONSE';
-    err.actionable = 'Verify the backend server is running and try again, or use the Offline Benchmark Demo.';
-    err.technicalDetail = `Endpoint ${url} returned HTML (HTTP ${res.status}, Content-Type: ${contentType || 'unknown'}).`;
-    err.status = res.status;
-    throw err;
-  }
-
-  let parsed: any = null;
-  if (rawBody.length > 0) {
+    let res: Response;
     try {
-      parsed = JSON.parse(rawBody);
-    } catch {
-      const err = new Error('Unable to connect to the analysis service.') as ParsedApiError;
-      err.code = 'INVALID_JSON_RESPONSE';
-      err.technicalDetail = `Invalid JSON returned by ${url} (HTTP ${res.status}).`;
+      res = await fetch(url, {
+        credentials: 'include',
+        cache: 'no-store',
+        ...init,
+        headers: mergedHeaders,
+      });
+    } catch (networkErr: unknown) {
+      if (attempt < maxAttempts) {
+        await new Promise((r) => setTimeout(r, 600 * attempt));
+        continue;
+      }
+      const rawMsg = networkErr instanceof Error ? networkErr.message : String(networkErr);
+      const err = new Error('Unable to reach the analysis server.') as ParsedApiError;
+      err.code = 'SERVER_UNREACHABLE';
+      err.actionable =
+        'The browser could not connect to the backend server. Reload the page and verify the server is running.';
+      err.technicalDetail = `Network error calling ${method} ${url}: ${rawMsg}`;
+      throw err;
+    }
+
+    const contentType = (res.headers.get('content-type') || '').toLowerCase();
+    const rawBody = await res.text();
+    const trimmed = rawBody.trimStart();
+
+    const isPreviewCookieGate =
+      (res.redirected && res.url.includes('__cookie_check')) ||
+      rawBody.includes('__cookie_check') ||
+      rawBody.includes('_aistudio-iframe.js') ||
+      trimmed.toLowerCase().includes('<title>cookie check</title>');
+
+    if (isPreviewCookieGate) {
+      const err = new Error('Preview session verification required.') as ParsedApiError;
+      err.code = 'PREVIEW_AUTH_COOKIE_REQUIRED';
+      err.actionable =
+        'Reload this page (or allow third-party cookies for the preview frame) so the preview session cookie can authenticate API requests.';
+      err.technicalDetail = `Preview reverse proxy intercepted ${method} ${url} with cookie verification HTML (HTTP ${res.status}).`;
       err.status = res.status;
       throw err;
     }
+
+    const isHtmlResponse =
+      contentType.includes('text/html') ||
+      trimmed.startsWith('<!doctype') ||
+      trimmed.startsWith('<html') ||
+      trimmed.startsWith('<');
+
+    if (isHtmlResponse) {
+      if (attempt < maxAttempts && (res.status === 502 || res.status === 503 || res.status === 504)) {
+        await new Promise((r) => setTimeout(r, 800));
+        continue;
+      }
+      const err = new Error('Unable to reach the analysis server.') as ParsedApiError;
+      err.code = 'UNEXPECTED_HTML_RESPONSE';
+      err.actionable =
+        res.status >= 500
+          ? `The preview proxy returned HTTP ${res.status} while contacting the backend. Wait a moment and retry, or reload the page.`
+          : 'The server returned HTML instead of JSON. Reload the page or use Offline demo.';
+      err.technicalDetail = `Endpoint ${method} ${url} returned HTML (HTTP ${res.status}, Content-Type: ${contentType || 'unknown'}).`;
+      err.status = res.status;
+      throw err;
+    }
+
+    let parsed: any = null;
+    if (rawBody.length > 0) {
+      try {
+        parsed = JSON.parse(rawBody);
+      } catch {
+        const err = new Error('Unable to reach the analysis server.') as ParsedApiError;
+        err.code = 'INVALID_JSON_RESPONSE';
+        err.technicalDetail = `Invalid JSON returned by ${method} ${url} (HTTP ${res.status}).`;
+        err.status = res.status;
+        throw err;
+      }
+    }
+
+    if (!res.ok) {
+      const err = new Error(
+        parsed?.error?.message || `Request failed with status ${res.status}.`
+      ) as ParsedApiError;
+      err.code = parsed?.error?.code || `HTTP_${res.status}`;
+      err.actionable = parsed?.error?.actionable_guidance;
+      err.technicalDetail = `${method} ${url} returned HTTP ${res.status} (${err.code}).`;
+      err.status = res.status;
+      throw err;
+    }
+
+    return parsed as T;
   }
 
-  if (!res.ok) {
-    const err = new Error(
-      parsed?.error?.message || `Request failed with status ${res.status}.`
-    ) as ParsedApiError;
-    err.code = parsed?.error?.code || `HTTP_${res.status}`;
-    err.actionable = parsed?.error?.actionable_guidance;
-    err.status = res.status;
-    throw err;
-  }
-
-  return parsed as T;
+  throw new Error(`Request to ${url} did not complete.`);
 }
 
 export function formatOriginTypeLabel(origin?: ResponseOriginType | DatasetOriginType): string {
@@ -378,27 +413,27 @@ export function formatDetectorOptionLabel(model: {
   const familyName = (() => {
     switch (model.experimental_model_id) {
       case 'M7-ST':
-        return 'Combined Detector (M7-ST, Calibrated)';
+        return 'Combined (M7-ST, Calibrated)';
       case 'M6-ST':
-        return 'Combined Detector (M6-ST)';
+        return 'Combined (M6-ST, Uncalibrated)';
       case 'M5-ST':
-        return 'Relational-Only Detector (M5-ST)';
+        return 'Relational Only (M5-ST)';
       case 'M4-ST':
-        return 'Marginal-Only Detector (M4-ST)';
+        return 'Marginal Only (M4-ST)';
       case 'M3-T':
-        return 'Structure-Only Detector (M3-T)';
+        return 'Basic (M3-T, Structure)';
       case 'M2-S':
-        return 'Meaning-Only Detector (M2-S)';
+        return 'Meaning Only (M2-S)';
       default:
         return model.experimental_model_id;
     }
   })();
 
   if (model.development_only_test_locked) {
-    return `${familyName} — Disjoint Dev Split`;
+    return `${familyName} · Disjoint Dev`;
   }
   if (model.dataset_name?.includes('100')) {
-    return `${familyName} — Balanced Benchmark`;
+    return `${familyName} · Historical 100`;
   }
   return familyName;
 }

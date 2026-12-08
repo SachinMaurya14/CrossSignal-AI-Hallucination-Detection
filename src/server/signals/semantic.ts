@@ -20,6 +20,7 @@ import {
   DEFAULT_EMBEDDING_MODEL,
   recordModelCapabilityObservation,
 } from '../models.config.ts';
+import { resolveServerGeminiApiKey } from '../credentials.ts';
 
 export { DEFAULT_EMBEDDING_MODEL };
 
@@ -129,6 +130,24 @@ export async function extractSemanticDynamics(
     return { values: [], call_count: 0, model: modelName, units_embedded: 0 };
   }
 
+  // Mathematically, a single sentence (T=1) has no adjacent transition (S_0 = null),
+  // so no external embedding API call is needed when live extraction runs on 1 unit.
+  if (units.length === 1 && !options?.mockEmbeddings) {
+    return {
+      values: [
+        {
+          displacement: null,
+          embedding_dimension: null,
+          source: 'gemini_embedding',
+          model: modelName,
+        },
+      ],
+      call_count: 0,
+      model: modelName,
+      units_embedded: 0,
+    };
+  }
+
   // If mock embeddings provided (for offline unit tests), use them directly
   if (options?.mockEmbeddings) {
     if (options.mockEmbeddings.length !== units.length) {
@@ -146,7 +165,7 @@ export async function extractSemanticDynamics(
   }
 
   // Obtain API client
-  const apiKey = options?.apiKey || process.env.GEMINI_API_KEY;
+  const apiKey = resolveServerGeminiApiKey(options?.apiKey);
   if (!apiKey) {
     const authErr = new Error(
       'GEMINI_API_KEY is not configured in server environment. Cannot extract semantic embeddings.'
@@ -182,7 +201,13 @@ export async function extractSemanticDynamics(
     });
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : String(err);
-    if (/429|resource_exhausted|quota/i.test(msg)) {
+    const errStatus =
+      typeof (err as any)?.status === 'number'
+        ? (err as any).status
+        : typeof (err as any)?.statusCode === 'number'
+        ? (err as any).statusCode
+        : null;
+    if (errStatus === 429 || /429|resource_exhausted|quota/i.test(msg)) {
       const quotaErr = new Error(
         `Embedding model "${modelName}" quota exceeded or unavailable on current tier: ${msg}`
       );
@@ -192,15 +217,19 @@ export async function extractSemanticDynamics(
         'Embedding API quota is exhausted. Wait for quota reset or use Offline demo to inspect cached analyses.';
       throw quotaErr;
     }
-    if (/401|403|unauthenticated|permission|api key/i.test(msg)) {
+    if (
+      errStatus === 401 ||
+      errStatus === 403 ||
+      /401|403|unauthenticated|permission|api key|api_key_invalid/i.test(msg)
+    ) {
       const authErr = new Error(`Embedding authentication failure: ${msg}`);
       (authErr as any).code = 'AUTHENTICATION_REQUIRED';
-      (authErr as any).statusCode = 403;
+      (authErr as any).statusCode = errStatus === 401 ? 401 : 403;
       (authErr as any).actionable_guidance =
         'Verify that your GEMINI_API_KEY is configured with embedding access.';
       throw authErr;
     }
-    if (/404|not_found|no longer available/i.test(msg)) {
+    if (errStatus === 404 || /404|not_found|no longer available/i.test(msg)) {
       const notFoundErr = new Error(`Embedding model "${modelName}" was not found: ${msg}`);
       (notFoundErr as any).code = 'EMBEDDING_MODEL_NOT_FOUND';
       (notFoundErr as any).statusCode = 404;
@@ -228,15 +257,21 @@ export async function extractSemanticDynamics(
 
   const vectorList: number[][] = responseEmbeddings.map((e, idx) => {
     if (!e || !e.values || !Array.isArray(e.values)) {
-      throw new Error(`Embedding at index ${idx} contains no valid values array.`);
+      const malformedErr = new Error(`Embedding at index ${idx} contains no valid values array.`);
+      (malformedErr as any).code = 'EMBEDDING_SERVICE_UNAVAILABLE';
+      (malformedErr as any).statusCode = 502;
+      throw malformedErr;
     }
     return e.values;
   });
 
   if (vectorList.length !== units.length) {
-    throw new Error(
+    const mismatchErr = new Error(
       `Returned embedding count (${vectorList.length}) did not match submitted sentence count (${units.length}).`
     );
+    (mismatchErr as any).code = 'EMBEDDING_SERVICE_UNAVAILABLE';
+    (mismatchErr as any).statusCode = 502;
+    throw mismatchErr;
   }
 
   const values = computeDisplacementFromEmbeddings(vectorList, modelName);

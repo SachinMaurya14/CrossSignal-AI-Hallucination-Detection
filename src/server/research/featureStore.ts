@@ -379,12 +379,170 @@ export function validatePersistedFeatureRecord(rec: unknown): PersistedRecordVal
   return { valid: true, reason: null };
 }
 
-export function savePersistedFeatureRecord(
-  featureRecord: PersistedFeatureRecord,
+export const FEATURE_BUNDLE_SCHEMA_VERSION = '1.0.0';
+
+interface ConsolidatedFeatureBundle {
+  bundle_schema_version: typeof FEATURE_BUNDLE_SCHEMA_VERSION;
+  job_id: string;
+  updated_at: string;
+  records: Record<string, PersistedFeatureRecord>;
+}
+
+function resolveFeatureBundlePath(
+  jobId: string,
+  baseDir: string = DEFAULT_FEATURES_DIR
+): string {
+  const resolvedBase = path.resolve(baseDir);
+  const safeJob = sanitizePathSegment(jobId);
+  const target = path.resolve(resolvedBase, `${safeJob}.bundle.json`);
+  if (!target.startsWith(resolvedBase + path.sep)) {
+    throw new Error('Path traversal rejected in feature bundle resolution.');
+  }
+  return target;
+}
+
+function readFeatureBundleMap(
+  jobId: string,
+  baseDir: string = DEFAULT_FEATURES_DIR
+): {
+  records: Map<string, PersistedFeatureRecord>;
+  corruptEntries: Array<{ filename: string; sample_id_guess: string; reason: string }>;
+} {
+  const records = new Map<string, PersistedFeatureRecord>();
+  const corruptEntries: Array<{ filename: string; sample_id_guess: string; reason: string }> = [];
+  const bundlePath = resolveFeatureBundlePath(jobId, baseDir);
+  if (!fs.existsSync(bundlePath)) {
+    return { records, corruptEntries };
+  }
+  try {
+    const parsed = JSON.parse(fs.readFileSync(bundlePath, 'utf8')) as Partial<ConsolidatedFeatureBundle>;
+    const rawMap = parsed?.records;
+    if (!rawMap || typeof rawMap !== 'object' || Array.isArray(rawMap)) {
+      corruptEntries.push({
+        filename: path.basename(bundlePath),
+        sample_id_guess: jobId,
+        reason: 'Consolidated feature bundle missing records map.',
+      });
+      return { records, corruptEntries };
+    }
+    for (const [sid, rawRec] of Object.entries(rawMap)) {
+      const check = validatePersistedFeatureRecord(rawRec);
+      if (check.valid) {
+        const rec = rawRec as PersistedFeatureRecord;
+        records.set(rec.sample_id, rec);
+      } else {
+        corruptEntries.push({
+          filename: `${path.basename(bundlePath)}#${sid}`,
+          sample_id_guess: sid,
+          reason: check.reason || 'Schema validation failed inside feature bundle.',
+        });
+      }
+    }
+  } catch (err: any) {
+    corruptEntries.push({
+      filename: path.basename(bundlePath),
+      sample_id_guess: jobId,
+      reason: err?.message || 'Malformed JSON in consolidated feature bundle.',
+    });
+  }
+  return { records, corruptEntries };
+}
+
+function writeFeatureBundleMap(
+  jobId: string,
+  recordsMap: Map<string, PersistedFeatureRecord>,
   baseDir: string = DEFAULT_FEATURES_DIR
 ): void {
+  const bundlePath = resolveFeatureBundlePath(jobId, baseDir);
+  const sortedEntries: Record<string, PersistedFeatureRecord> = {};
+  for (const sid of Array.from(recordsMap.keys()).sort((a, b) => a.localeCompare(b))) {
+    sortedEntries[sid] = recordsMap.get(sid)!;
+  }
+  const payload: ConsolidatedFeatureBundle = {
+    bundle_schema_version: FEATURE_BUNDLE_SCHEMA_VERSION,
+    job_id: jobId,
+    updated_at: new Date().toISOString(),
+    records: sortedEntries,
+  };
+  writeFileAtomic(bundlePath, JSON.stringify(payload));
+}
+
+export function savePersistedFeatureRecord(
+  featureRecord: PersistedFeatureRecord,
+  baseDir: string = DEFAULT_FEATURES_DIR,
+  options?: { storageMode?: 'bundle' | 'per_file' }
+): void {
+  const resolvedBase = path.resolve(baseDir);
+  const isDefaultStore = resolvedBase === path.resolve(DEFAULT_FEATURES_DIR);
+  const useBundle =
+    options?.storageMode === 'bundle' ||
+    (options?.storageMode !== 'per_file' && isDefaultStore);
+
+  if (useBundle) {
+    const existing = inspectJobFeatureDirectory(featureRecord.job_id, baseDir).validBySampleId;
+    existing.set(featureRecord.sample_id, featureRecord);
+    writeFeatureBundleMap(featureRecord.job_id, existing, baseDir);
+    return;
+  }
+
   const filePath = resolveFeatureRecordPath(featureRecord.job_id, featureRecord.sample_id, baseDir);
   writeFileAtomic(filePath, JSON.stringify(featureRecord, null, 2));
+}
+
+/**
+ * Compacts legacy per-sample feature JSON files under <baseDir>/<jobId>/*.json
+ * into a single atomic <baseDir>/<jobId>.bundle.json file to minimize workspace file count.
+ */
+export function compactJobFeatureStore(
+  jobId: string,
+  baseDir: string = DEFAULT_FEATURES_DIR
+): {
+  job_id: string;
+  bundled_records: number;
+  removed_legacy_files: number;
+  bundle_path: string;
+} {
+  const inspection = inspectJobFeatureDirectory(jobId, baseDir);
+  const bundlePath = resolveFeatureBundlePath(jobId, baseDir);
+  if (inspection.validBySampleId.size > 0) {
+    writeFeatureBundleMap(jobId, inspection.validBySampleId, baseDir);
+  }
+
+  const resolvedBase = path.resolve(baseDir);
+  const jobDir = path.resolve(resolvedBase, sanitizePathSegment(jobId));
+  let removed = 0;
+  if (jobDir.startsWith(resolvedBase + path.sep) && fs.existsSync(jobDir)) {
+    const files = fs.readdirSync(jobDir).filter((f) => f.endsWith('.json') && !f.includes('.tmp.'));
+    for (const file of files) {
+      const full = path.resolve(jobDir, file);
+      if (!full.startsWith(jobDir + path.sep)) continue;
+      // Only remove legacy file if its record is safely present in the verified bundle
+      try {
+        const parsed = JSON.parse(fs.readFileSync(full, 'utf8'));
+        const sid = typeof parsed?.sample_id === 'string' ? parsed.sample_id : file.replace(/\.json$/i, '');
+        if (inspection.validBySampleId.has(sid)) {
+          fs.unlinkSync(full);
+          removed++;
+        }
+      } catch {
+        // Leave corrupt legacy file untouched for explicit inspection
+      }
+    }
+    try {
+      if (fs.readdirSync(jobDir).length === 0) {
+        fs.rmdirSync(jobDir);
+      }
+    } catch {
+      // Non-fatal
+    }
+  }
+
+  return {
+    job_id: jobId,
+    bundled_records: inspection.validBySampleId.size,
+    removed_legacy_files: removed,
+    bundle_path: bundlePath,
+  };
 }
 
 export function loadPersistedFeatureRecord(
@@ -393,6 +551,10 @@ export function loadPersistedFeatureRecord(
   baseDir: string = DEFAULT_FEATURES_DIR
 ): PersistedFeatureRecord | null {
   try {
+    const bundle = readFeatureBundleMap(jobId, baseDir);
+    const fromBundle = bundle.records.get(sampleId);
+    if (fromBundle) return fromBundle;
+
     const filePath = resolveFeatureRecordPath(jobId, sampleId, baseDir);
     if (!fs.existsSync(filePath)) return null;
     const parsed = JSON.parse(fs.readFileSync(filePath, 'utf8'));
@@ -415,42 +577,51 @@ export function inspectJobFeatureDirectory(
 ): JobFeatureDirectoryInspection {
   const resolvedBase = path.resolve(baseDir);
   const jobDir = path.resolve(resolvedBase, sanitizePathSegment(jobId));
-  const validRecords: PersistedFeatureRecord[] = [];
   const validBySampleId = new Map<string, PersistedFeatureRecord>();
   const corruptFiles: Array<{ filename: string; sample_id_guess: string; reason: string }> = [];
 
-  if (!jobDir.startsWith(resolvedBase + path.sep) || !fs.existsSync(jobDir)) {
-    return { validRecords, validBySampleId, corruptFiles };
+  // 1. Load consolidated bundle first (if present)
+  const bundleResult = readFeatureBundleMap(jobId, baseDir);
+  for (const [sid, rec] of bundleResult.records.entries()) {
+    validBySampleId.set(sid, rec);
   }
+  corruptFiles.push(...bundleResult.corruptEntries);
 
-  const files = fs.readdirSync(jobDir).filter((f) => f.endsWith('.json') && !f.includes('.tmp.'));
-  for (const file of files) {
-    const full = path.resolve(jobDir, file);
-    if (!full.startsWith(jobDir + path.sep)) continue;
-    const sampleGuess = file.replace(/\.json$/i, '');
-    try {
-      const parsed = JSON.parse(fs.readFileSync(full, 'utf8'));
-      const check = validatePersistedFeatureRecord(parsed);
-      if (check.valid) {
-        const rec = parsed as PersistedFeatureRecord;
-        validRecords.push(rec);
-        validBySampleId.set(rec.sample_id, rec);
-      } else {
+  // 2. Also scan legacy per-sample JSON directory (if present)
+  if (jobDir.startsWith(resolvedBase + path.sep) && fs.existsSync(jobDir)) {
+    const files = fs.readdirSync(jobDir).filter((f) => f.endsWith('.json') && !f.includes('.tmp.'));
+    for (const file of files) {
+      const full = path.resolve(jobDir, file);
+      if (!full.startsWith(jobDir + path.sep)) continue;
+      const sampleGuess = file.replace(/\.json$/i, '');
+      try {
+        const parsed = JSON.parse(fs.readFileSync(full, 'utf8'));
+        const check = validatePersistedFeatureRecord(parsed);
+        if (check.valid) {
+          const rec = parsed as PersistedFeatureRecord;
+          if (!validBySampleId.has(rec.sample_id)) {
+            validBySampleId.set(rec.sample_id, rec);
+          }
+        } else {
+          corruptFiles.push({
+            filename: file,
+            sample_id_guess: typeof parsed?.sample_id === 'string' ? parsed.sample_id : sampleGuess,
+            reason: check.reason || 'Schema validation failed.',
+          });
+        }
+      } catch (err: any) {
         corruptFiles.push({
           filename: file,
-          sample_id_guess: typeof parsed?.sample_id === 'string' ? parsed.sample_id : sampleGuess,
-          reason: check.reason || 'Schema validation failed.',
+          sample_id_guess: sampleGuess,
+          reason: err?.message || 'Malformed JSON.',
         });
       }
-    } catch (err: any) {
-      corruptFiles.push({
-        filename: file,
-        sample_id_guess: sampleGuess,
-        reason: err?.message || 'Malformed JSON.',
-      });
     }
   }
-  validRecords.sort((a, b) => a.sample_id.localeCompare(b.sample_id));
+
+  const validRecords = Array.from(validBySampleId.values()).sort((a, b) =>
+    a.sample_id.localeCompare(b.sample_id)
+  );
   return { validRecords, validBySampleId, corruptFiles };
 }
 

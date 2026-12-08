@@ -23,6 +23,7 @@ import {
   getEffectiveModelsSnapshot,
   recordModelCapabilityObservation,
 } from './models.config.ts';
+import { resolveServerGeminiApiKey } from './credentials.ts';
 
 export { DEFAULT_GENERATION_MODEL };
 export const MAX_PROMPT_LENGTH = 10000;
@@ -146,7 +147,7 @@ export async function executeSinglePassGeneration(
     throw allowlistErr;
   }
 
-  const apiKey = options?.apiKey || process.env.GEMINI_API_KEY;
+  const apiKey = resolveServerGeminiApiKey(options?.apiKey);
   if (!apiKey) {
     const missingKeyErr = new Error(
       'GEMINI_API_KEY is not configured in server environment. Cannot perform generation.'
@@ -190,6 +191,12 @@ export async function executeSinglePassGeneration(
     });
   } catch (err: unknown) {
     const errorMsg = err instanceof Error ? err.message : String(err);
+    const errStatus =
+      typeof (err as any)?.status === 'number'
+        ? (err as any).status
+        : typeof (err as any)?.statusCode === 'number'
+        ? (err as any).statusCode
+        : null;
     const isLogprobRejection =
       requestLogprobs &&
       (/logprob/i.test(errorMsg) ||
@@ -214,7 +221,7 @@ export async function executeSinglePassGeneration(
       throw rejectionError;
     }
 
-    if (/404|not_found|no longer available/i.test(errorMsg)) {
+    if (errStatus === 404 || /404|not_found|no longer available/i.test(errorMsg)) {
       if (!options?.client) {
         recordModelCapabilityObservation(modelName, {
           generationStatus: 'unavailable',
@@ -232,7 +239,7 @@ export async function executeSinglePassGeneration(
       throw notFoundError;
     }
 
-    if (/429|resource_exhausted|quota/i.test(errorMsg)) {
+    if (errStatus === 429 || /429|resource_exhausted|quota/i.test(errorMsg)) {
       if (!options?.client) {
         recordModelCapabilityObservation(modelName, {
           generationStatus: 'quota_blocked',
@@ -250,7 +257,7 @@ export async function executeSinglePassGeneration(
       throw quotaError;
     }
 
-    if (/503|high demand|unavailable/i.test(errorMsg)) {
+    if (errStatus === 503 || /503|high demand|unavailable/i.test(errorMsg)) {
       const demandError = new Error(
         `Target model "${modelName}" is currently experiencing high demand: ${errorMsg}`
       );
@@ -261,18 +268,29 @@ export async function executeSinglePassGeneration(
       throw demandError;
     }
 
-    if (/401|403|unauthenticated|permission|api key/i.test(errorMsg)) {
+    if (
+      errStatus === 401 ||
+      errStatus === 403 ||
+      /401|403|unauthenticated|permission|api key|api_key_invalid/i.test(errorMsg)
+    ) {
       const authError = new Error(
         `Authentication failure communicating with Gemini API: ${errorMsg}`
       );
       (authError as any).code = 'AUTHENTICATION_REQUIRED';
-      (authError as any).statusCode = 403;
+      (authError as any).statusCode = errStatus === 401 ? 401 : 403;
       (authError as any).actionable_guidance =
         'Verify that your GEMINI_API_KEY is configured correctly in server secrets.';
       throw authError;
     }
 
-    if (/timeout|timed out|aborted|fetch failed|econn|enotfound|network|502|500|504|deadline_exceeded|socket/i.test(errorMsg)) {
+    if (
+      errStatus === 500 ||
+      errStatus === 502 ||
+      errStatus === 504 ||
+      /timeout|timed out|aborted|fetch failed|econn|enotfound|network|502|500|504|deadline_exceeded|socket/i.test(
+        errorMsg
+      )
+    ) {
       const netError = new Error(
         `Generation service could not be reached: ${errorMsg}`
       );
@@ -283,7 +301,12 @@ export async function executeSinglePassGeneration(
       throw netError;
     }
 
-    throw err;
+    const fallbackErr = new Error(`Generation service unavailable (${modelName}): ${errorMsg}`);
+    (fallbackErr as any).code = 'GENERATION_SERVICE_UNAVAILABLE';
+    (fallbackErr as any).statusCode = 502;
+    (fallbackErr as any).actionable_guidance =
+      'The target generation model returned an unexpected error. Try again or inspect Offline demo.';
+    throw fallbackErr;
   }
 
   const durationMs = Date.now() - startTime;
@@ -448,7 +471,7 @@ export async function probeAllowlistedModelCapabilities(options?: {
   apiKey?: string;
   forceReprobeLogprobs?: boolean;
 }): Promise<ReturnType<typeof getEffectiveModelsSnapshot>> {
-  const apiKey = options?.apiKey || process.env.GEMINI_API_KEY;
+  const apiKey = resolveServerGeminiApiKey(options?.apiKey);
   if (!apiKey) {
     throw new Error('GEMINI_API_KEY is not configured in server environment.');
   }
@@ -567,3 +590,56 @@ export async function probeAllowlistedModelCapabilities(options?: {
 
   return getEffectiveModelsSnapshot();
 }
+
+export interface DiscoveredGeminiModel {
+  id: string;
+  display_name: string | null;
+  supported_actions: string[];
+  supports_generate_content: boolean;
+  supports_embed_content: boolean;
+  in_allowlist: boolean;
+}
+
+/**
+ * Discovers models currently available to the configured Gemini API project
+ * via the metadata-only models.list() endpoint (0 generation tokens consumed).
+ */
+export async function discoverAvailableGeminiModels(options?: {
+  apiKey?: string;
+}): Promise<DiscoveredGeminiModel[]> {
+  const apiKey = resolveServerGeminiApiKey(options?.apiKey);
+  if (!apiKey) {
+    const err = new Error('GEMINI_API_KEY is not configured in server environment.');
+    (err as any).code = 'AUTHENTICATION_REQUIRED';
+    (err as any).statusCode = 401;
+    throw err;
+  }
+
+  const ai = new GoogleGenAI({
+    apiKey,
+    httpOptions: { timeout: 15000, headers: { 'User-Agent': 'aistudio-build' } },
+  });
+
+  const pager = await ai.models.list({ config: { pageSize: 100 } });
+  const results: DiscoveredGeminiModel[] = [];
+
+  for await (const m of pager) {
+    const rawName = typeof m.name === 'string' ? m.name : '';
+    const id = rawName.replace(/^models\//, '').trim();
+    if (!id) continue;
+    const actions = Array.isArray(m.supportedActions)
+      ? m.supportedActions.filter((a): a is string => typeof a === 'string')
+      : [];
+    results.push({
+      id,
+      display_name: typeof m.displayName === 'string' ? m.displayName : null,
+      supported_actions: actions,
+      supports_generate_content: actions.includes('generateContent'),
+      supports_embed_content: actions.includes('embedContent'),
+      in_allowlist: ALLOWED_GENERATION_MODEL_IDS.has(id),
+    });
+  }
+
+  return results;
+}
+

@@ -17,6 +17,7 @@ interface ResearchResultsViewProps {
   summary: ResearchResultsSummaryResponse | null;
   isLoading: boolean;
   onRefresh: () => void;
+  onDownloadBackup?: () => void;
 }
 
 function fmt(v: number | null | undefined, digits: number = 3): string {
@@ -28,6 +29,7 @@ export function ResearchResultsView({
   summary,
   isLoading,
   onRefresh,
+  onDownloadBackup,
 }: ResearchResultsViewProps) {
   if (isLoading && !summary) {
     return (
@@ -153,13 +155,24 @@ export function ResearchResultsView({
             persisted artifacts.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={onRefresh}
-          className="cs-btn-secondary px-3 py-1.5 text-xs cursor-pointer shrink-0"
-        >
-          Refresh findings
-        </button>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {onDownloadBackup && (
+            <button
+              type="button"
+              onClick={onDownloadBackup}
+              className="cs-btn-secondary px-3 py-1.5 text-xs cursor-pointer shrink-0"
+            >
+              Download Research Backup (.zip)
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={onRefresh}
+            className="cs-btn-secondary px-3 py-1.5 text-xs cursor-pointer shrink-0"
+          >
+            Refresh findings
+          </button>
+        </div>
       </section>
 
       {/* Primary Summary: Development Validation Comparison */}
@@ -394,19 +407,19 @@ export function ResearchResultsView({
 
       {/* Expandable Section 2: Historical Exploratory Cohort */}
       {historical.length > 0 && (
-        <section className="cs-card p-5 min-w-0">
-          <details>
+        <section className="cs-card p-4 sm:p-5 min-w-0">
+          <details className="min-w-0">
             <summary className="text-xs font-medium text-[#244E7A] cursor-pointer select-none">
               Historical Exploratory Cohort ({formatDatasetDisplayName(historical[0].dataset_name)})
             </summary>
 
-            <div className="mt-4 space-y-3">
+            <div className="mt-4 space-y-3 min-w-0">
               <p className="text-xs text-[#64748B]">
                 Trained prior to strict common-cohort alignment (M4 on 63 records vs M6 on 61
                 records). Retained as historical exploratory reference only.
               </p>
 
-              <div className="overflow-x-auto border border-[#DCE2E8] rounded">
+              <div className="overflow-x-auto max-w-full border border-[#DCE2E8] rounded">
                 <table className="w-full text-left text-xs tabular-nums">
                   <thead className="bg-[#F4F6F9] text-[#64748B] border-b border-[#DCE2E8]">
                     <tr>
@@ -455,14 +468,14 @@ export function ResearchResultsView({
 
       {/* Expandable Section 3: Mathematical Candidate Audit (R-V1..R-V5) */}
       {lp && (
-        <section className="cs-card p-5 min-w-0">
-          <details>
+        <section className="cs-card p-4 sm:p-5 min-w-0">
+          <details className="min-w-0">
             <summary className="text-xs font-medium text-[#244E7A] cursor-pointer select-none">
               Technical Audit: Versioned Relational Candidates (R-V1 to R-V5) &amp; Protocol IDs
             </summary>
 
-            <div className="mt-4 space-y-4">
-              <div className="overflow-x-auto border border-[#DCE2E8] rounded">
+            <div className="mt-4 space-y-4 min-w-0">
+              <div className="overflow-x-auto max-w-full border border-[#DCE2E8] rounded">
                 <table className="w-full text-left text-[11px] font-mono tabular-nums">
                   <thead className="bg-[#F4F6F9] text-[#64748B] border-b border-[#DCE2E8]">
                     <tr>

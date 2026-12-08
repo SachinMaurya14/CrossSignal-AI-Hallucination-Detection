@@ -8,6 +8,7 @@
 
 import { NextFunction, Request, Response, Router } from 'express';
 import {
+  discoverAvailableGeminiModels,
   executeSinglePassGeneration,
   probeAllowlistedModelCapabilities,
   validateGenerateRequest,
@@ -24,6 +25,7 @@ import {
 } from './features.ts';
 import { ApiError, SignalExtractionRequest } from './types.ts';
 import { MAX_RAW_TEXT_SIZE_BYTES } from './dataset/parsers.ts';
+import { resolveServerGeminiApiKey } from './credentials.ts';
 
 export const apiRouter = Router();
 
@@ -36,7 +38,7 @@ apiRouter.get('/health', (_req: Request, res: Response) => {
     status: 'ok',
     service: 'CrossSignal Research Backend',
     timestamp: new Date().toISOString(),
-    api_key_configured: Boolean(process.env.GEMINI_API_KEY),
+    api_key_configured: Boolean(resolveServerGeminiApiKey()),
     node_version: process.version,
     dataset_upload_limit_bytes: MAX_RAW_TEXT_SIZE_BYTES,
   });
@@ -48,6 +50,30 @@ apiRouter.get('/health', (_req: Request, res: Response) => {
  */
 apiRouter.get('/models', (_req: Request, res: Response) => {
   res.json(getEffectiveModelsSnapshot());
+});
+
+/**
+ * GET /api/models/discover
+ * Lists Gemini API models currently visible to the configured server API key (0 generation tokens).
+ */
+apiRouter.get('/models/discover', async (_req: Request, res: Response) => {
+  try {
+    const models = await discoverAvailableGeminiModels();
+    res.status(200).json({
+      total_discovered: models.length,
+      generation_candidates: models.filter((m) => m.supports_generate_content),
+      embedding_candidates: models.filter((m) => m.supports_embed_content),
+    });
+  } catch (err: unknown) {
+    const errorObj = err as any;
+    const statusCode = typeof errorObj?.statusCode === 'number' ? errorObj.statusCode : 500;
+    res.status(statusCode).json({
+      error: {
+        code: errorObj?.code || 'MODEL_DISCOVERY_FAILED',
+        message: errorObj?.message || 'Failed to list available Gemini models.',
+      },
+    });
+  }
 });
 
 /**
@@ -757,6 +783,24 @@ apiRouter.post('/research/jobs/:id/recover', async (req: Request, res: Response)
       error: {
         code: errorObj?.code || 'JOB_RECOVERY_FAILED',
         message: errorObj?.message || 'Failed to recover missing job artifacts from cache.',
+      },
+    });
+  }
+});
+
+apiRouter.post('/research/jobs/:id/recover-dev', async (req: Request, res: Response) => {
+  try {
+    const { recoverJobDevCohortWithBatchedEmbeddings } = await import('./research/jobRunner.ts');
+    const batchSize = typeof req.body?.batch_size === 'number' ? req.body.batch_size : 80;
+    const recovery = await recoverJobDevCohortWithBatchedEmbeddings(req.params.id, { batchSize });
+    res.status(200).json({ recovery });
+  } catch (err: unknown) {
+    const errorObj = err as any;
+    const statusCode = typeof errorObj?.statusCode === 'number' ? errorObj.statusCode : 400;
+    res.status(statusCode).json({
+      error: {
+        code: errorObj?.code || 'DEV_RECOVERY_FAILED',
+        message: errorObj?.message || 'Failed to recover dev cohort artifacts.',
       },
     });
   }

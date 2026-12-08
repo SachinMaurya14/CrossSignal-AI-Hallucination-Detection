@@ -9,10 +9,10 @@ import React from 'react';
 
 export function MethodologyView() {
   return (
-    <div className="space-y-6">
-      <section className="cs-card p-6">
+    <div className="space-y-6 min-w-0">
+      <section className="cs-card p-4 sm:p-6 min-w-0">
         <div className="text-xs font-medium text-[#64748B] mb-1">Academic Reference</div>
-        <h2 className="text-xl font-semibold text-[#162638]">
+        <h2 className="text-lg sm:text-xl font-semibold text-[#162638] break-words">
           Cross-Signal Temporal Relations for Single-Pass Hallucination Detection in Frozen Large
           Language Models
         </h2>
@@ -151,11 +151,11 @@ export function MethodologyView() {
           </li>
         </ul>
 
-        <details className="pt-2 border-t border-[#DCE2E8]">
+        <details className="pt-2 border-t border-[#DCE2E8] min-w-0">
           <summary className="text-xs font-medium text-[#244E7A] cursor-pointer select-none">
             Technical Details &amp; Mathematical Assumptions
           </summary>
-          <div className="mt-3 space-y-2 text-xs text-[#64748B] leading-relaxed font-mono bg-[#F4F6F9] p-3.5 rounded border border-[#DCE2E8]">
+          <div className="mt-3 space-y-2 text-xs text-[#64748B] leading-relaxed font-mono bg-[#F4F6F9] p-3.5 rounded border border-[#DCE2E8] overflow-x-auto break-words">
             <div>
               Normalization: U_t^X = (X_t - median(X)) / (1.4826 * MAD(X)), defined when MAD(X) &gt; 0
               and n_valid &ge; 2.

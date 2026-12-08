@@ -291,7 +291,7 @@ async function runAllTests() {
       models: {
         generateContent: async (params: any) => {
           callCount++;
-          assert.strictEqual(params.model, 'gemini-3.8-flash');
+          assert.strictEqual(params.model, 'gemini-3.5-flash');
           assert.strictEqual(params.config.temperature, 0);
           assert.strictEqual(params.config.responseLogprobs, true);
           return {
@@ -326,7 +326,7 @@ async function runAllTests() {
 
     assert.strictEqual(callCount, 1, 'Must invoke generateContent exactly once');
     assert.strictEqual(res.generation_request_count, 1);
-    assert.strictEqual(res.model_name, 'gemini-3.8-flash');
+    assert.strictEqual(res.model_name, 'gemini-3.5-flash');
     assert.strictEqual(res.temperature_configuration, 0);
     assert.strictEqual(res.prompt_token_count, 10);
     assert.strictEqual(res.total_token_count, 18);
@@ -378,7 +378,7 @@ async function runAllTests() {
     } catch (err: any) {
       assert.strictEqual(callCount, 1, 'Must not perform silent fallback on 404');
       assert.strictEqual(err.code, 'MODEL_NOT_FOUND');
-      assert.ok(err.actionable_guidance.includes('gemini-3.8-flash'));
+      assert.ok(err.actionable_guidance.includes('gemini-3.5-flash'));
     }
   });
 
@@ -395,7 +395,7 @@ async function runAllTests() {
 
     try {
       await executeSinglePassGeneration(
-        { prompt: 'Test spike', model: 'gemini-3.8-flash' },
+        { prompt: 'Test spike', model: 'gemini-3.5-flash' },
         { apiKey: 'test-fake-key', client: mockAiClient }
       );
       assert.fail('Expected 503 to throw MODEL_HIGH_DEMAND');
@@ -405,9 +405,9 @@ async function runAllTests() {
     }
   });
 
-  test('Model registry: gemini-3.8-flash is default and obsolete gemini-2.5-flash is removed', () => {
-    assert.strictEqual(DEFAULT_GENERATION_MODEL, 'gemini-3.8-flash');
-    assert.strictEqual(ALLOWED_MODELS.has('gemini-3.8-flash'), true);
+  test('Model registry: gemini-3.5-flash is default and obsolete gemini-2.5-flash is removed', () => {
+    assert.strictEqual(DEFAULT_GENERATION_MODEL, 'gemini-3.5-flash');
+    assert.strictEqual(ALLOWED_MODELS.has('gemini-3.5-flash'), true);
     assert.strictEqual(ALLOWED_MODELS.has('gemini-2.5-flash'), false);
   });
 

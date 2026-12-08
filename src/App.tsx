@@ -92,7 +92,8 @@ export default function App() {
   const [questionText, setQuestionText] = useState(CURATED_RESEARCH_PROMPTS[0].prompt);
   const [pastedAnswerText, setPastedAnswerText] = useState('');
   const [modelsSnapshot, setModelsSnapshot] = useState<ModelsSnapshotResponse | null>(null);
-  const [selectedModel, setSelectedModel] = useState('gemini-3.8-flash');
+  const [selectedModel, setSelectedModel] = useState('gemini-3.5-flash');
+  const hasInitializedDefaultModelRef = useRef(false);
   const [isProbingModels, setIsProbingModels] = useState(false);
   const [requestLogprobs, setRequestLogprobs] = useState(false);
   const [relationalLambda, setRelationalLambda] = useState(1.0);
@@ -100,7 +101,7 @@ export default function App() {
   const [isGenerating, setIsGenerating] = useState(false);
   const [isExtracting, setIsExtracting] = useState(false);
   const [analysisStage, setAnalysisStage] = useState<AnalysisStage>('idle');
-  const [usedBasicAnalysis, setUsedBasicAnalysis] = useState(false);
+  const [basicAnalysisModelId, setBasicAnalysisModelId] = useState<string | null>(null);
   const [errorDetails, setErrorDetails] = useState<{
     code: string;
     message: string;
@@ -110,14 +111,27 @@ export default function App() {
 
   // Monotonic request identity & lock preventing stale async overwrites and duplicate concurrent submissions
   const activeRequestIdRef = useRef(0);
+  const activeRunIdRef = useRef(0);
   const inFlightRef = useRef(false);
+  const [activeRunId, setActiveRunId] = useState(0);
 
-  // Active analysis state
-  const [generationResult, setGenerationResult] = useState<GenerateResult | null>(null);
-  const [importedSampleContext, setImportedSampleContext] =
-    useState<ImportedSampleContext | null>(null);
-  const [extractionResult, setExtractionResult] = useState<SignalExtractionResult | null>(null);
-  const [featuresResult, setFeaturesResult] = useState<FeatureExtractionOutput | null>(null);
+  // Active analysis state bound to runId so prior responses' outputs can never appear beneath a new response
+  const [generationState, setGenerationState] = useState<{
+    runId: number;
+    data: GenerateResult;
+  } | null>(null);
+  const [importedSampleState, setImportedSampleState] = useState<{
+    runId: number;
+    data: ImportedSampleContext;
+  } | null>(null);
+  const [extractionState, setExtractionState] = useState<{
+    runId: number;
+    data: SignalExtractionResult;
+  } | null>(null);
+  const [featuresState, setFeaturesState] = useState<{
+    runId: number;
+    data: FeatureExtractionOutput;
+  } | null>(null);
 
   // Offline benchmark demo samples
   const [offlineSamples, setOfflineSamples] = useState<OfflineDemoSampleItem[]>([]);
@@ -126,8 +140,24 @@ export default function App() {
   // Trained detectors
   const [trainedModels, setTrainedModels] = useState<TrainedModelArtifact[]>([]);
   const [selectedDetectorId, setSelectedDetectorId] = useState<string>('');
-  const [detectorPrediction, setDetectorPrediction] = useState<PredictionResult | null>(null);
+  const [predictionState, setPredictionState] = useState<{
+    runId: number;
+    data: PredictionResult;
+  } | null>(null);
   const [isPredicting, setIsPredicting] = useState(false);
+
+  const generationResult =
+    generationState && generationState.runId === activeRunId ? generationState.data : null;
+  const importedSampleContext =
+    importedSampleState && importedSampleState.runId === activeRunId
+      ? importedSampleState.data
+      : null;
+  const extractionResult =
+    extractionState && extractionState.runId === activeRunId ? extractionState.data : null;
+  const featuresResult =
+    featuresState && featuresState.runId === activeRunId ? featuresState.data : null;
+  const detectorPrediction =
+    predictionState && predictionState.runId === activeRunId ? predictionState.data : null;
 
   // Dynamic research summary (for Overview, Datasets coverage, Research Results)
   const [researchSummary, setResearchSummary] =
@@ -195,6 +225,56 @@ export default function App() {
       .catch(() => {});
   }
 
+  function findDefaultFullDetector(list: TrainedModelArtifact[]): TrainedModelArtifact | undefined {
+    return (
+      list.find(
+        (m) =>
+          m.experimental_model_id === 'M6-ST' &&
+          !m.is_demo_synthetic &&
+          Boolean(m.paired_cohort?.enforced_common_cohort)
+      ) ||
+      list.find((m) => m.experimental_model_id === 'M6-ST' && !m.is_demo_synthetic) ||
+      list.find((m) => m.experimental_model_id === 'M7-ST' && !m.is_demo_synthetic) ||
+      list.find((m) => !m.is_demo_synthetic) ||
+      list[0]
+    );
+  }
+
+  function findStructuralBasicDetector(
+    list: TrainedModelArtifact[]
+  ): TrainedModelArtifact | undefined {
+    return (
+      list.find((m) => m.experimental_model_id === 'M3-T' && !m.is_demo_synthetic) ||
+      list.find((m) => m.experimental_model_id === 'M3-T')
+    );
+  }
+
+  function isStructuralOnlyDetector(
+    modelId: string | null | undefined,
+    list: TrainedModelArtifact[]
+  ): boolean {
+    if (!modelId) return false;
+    const found = list.find((m) => m.model_id === modelId);
+    return found?.experimental_model_id === 'M3-T';
+  }
+
+  async function ensureTrainedModelsLoaded(): Promise<TrainedModelArtifact[]> {
+    if (trainedModels.length > 0) return trainedModels;
+    try {
+      const res = await apiFetchJson<{ models: TrainedModelArtifact[] }>('/api/research/models');
+      const list = res.models || [];
+      setTrainedModels(list);
+      setSelectedDetectorId((prev) => {
+        if (prev && list.some((m) => m.model_id === prev)) return prev;
+        const preferred = findDefaultFullDetector(list);
+        return preferred ? preferred.model_id : '';
+      });
+      return list;
+    } catch {
+      return trainedModels;
+    }
+  }
+
   function refreshTrainedModels() {
     apiFetchJson<{ models: TrainedModelArtifact[] }>('/api/research/models')
       .then((res) => {
@@ -202,11 +282,7 @@ export default function App() {
         setTrainedModels(list);
         setSelectedDetectorId((prev) => {
           if (prev && list.some((m) => m.model_id === prev)) return prev;
-          const preferred =
-            list.find((m) => m.experimental_model_id === 'M7-ST' && !m.is_demo_synthetic) ||
-            list.find((m) => m.experimental_model_id === 'M6-ST' && !m.is_demo_synthetic) ||
-            list.find((m) => !m.is_demo_synthetic) ||
-            list[0];
+          const preferred = findDefaultFullDetector(list);
           return preferred ? preferred.model_id : '';
         });
       })
@@ -217,16 +293,13 @@ export default function App() {
     apiFetchJson<ModelsSnapshotResponse>('/api/models')
       .then((snapshot) => {
         setModelsSnapshot(snapshot);
-        const targetDefault =
-          snapshot.effective_default_generation_model || snapshot.default_generation_model;
-        if (targetDefault) {
-          setSelectedModel((prev) => {
-            const exists = snapshot.generation_models.some((m) => m.id === prev);
-            if (!exists || (prev === 'gemini-3.8-flash' && targetDefault !== 'gemini-3.8-flash')) {
-              return targetDefault;
-            }
-            return prev;
-          });
+        if (!hasInitializedDefaultModelRef.current) {
+          hasInitializedDefaultModelRef.current = true;
+          const targetDefault =
+            snapshot.effective_default_generation_model || snapshot.default_generation_model;
+          if (targetDefault && snapshot.generation_models.some((m) => m.id === targetDefault)) {
+            setSelectedModel(targetDefault);
+          }
         }
       })
       .catch(() => {});
@@ -266,10 +339,13 @@ export default function App() {
   async function apiDownloadFile(url: string, fallbackFilename: string) {
     setErrorDetails(null);
     try {
-      const res = await fetch(url, { credentials: 'same-origin' });
+      const res = await fetch(url, { credentials: 'include', cache: 'no-store' });
       const contentType = (res.headers.get('content-type') || '').toLowerCase();
 
-      if (contentType.includes('application/zip') || contentType.includes('application/octet-stream')) {
+      if (
+        res.ok &&
+        (contentType.includes('application/zip') || contentType.includes('application/octet-stream'))
+      ) {
         const blob = await res.blob();
         const disp = res.headers.get('content-disposition') || '';
         const match = disp.match(/filename="([^"]+)"/i);
@@ -281,7 +357,7 @@ export default function App() {
         document.body.appendChild(anchor);
         anchor.click();
         document.body.removeChild(anchor);
-        URL.revokeObjectURL(blobUrl);
+        setTimeout(() => URL.revokeObjectURL(blobUrl), 10000);
         return;
       }
 
@@ -322,7 +398,7 @@ export default function App() {
       document.body.appendChild(anchor);
       anchor.click();
       document.body.removeChild(anchor);
-      URL.revokeObjectURL(blobUrl);
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 10000);
     } catch (err: any) {
       setErrorDetails({
         code: err?.code || 'DOWNLOAD_FAILED',
@@ -493,8 +569,21 @@ export default function App() {
     }
   }
 
+  function beginNewAnalysisRun(): { runId: number; reqId: number } {
+    const runId = ++activeRunIdRef.current;
+    const reqId = ++activeRequestIdRef.current;
+    setActiveRunId(runId);
+    setBasicAnalysisModelId(null);
+    setErrorDetails(null);
+    setExtractionState(null);
+    setFeaturesState(null);
+    setPredictionState(null);
+    return { runId, reqId };
+  }
+
   async function executeDetectorPrediction(
     reqId: number,
+    runId: number,
     featData: FeatureExtractionOutput,
     modelIdOverride?: string,
     sampleCtx?: {
@@ -506,12 +595,12 @@ export default function App() {
     const targetModelId = modelIdOverride ?? selectedDetectorId;
     if (!targetModelId || !featData) {
       if (reqId === activeRequestIdRef.current) {
-        setDetectorPrediction(null);
+        setPredictionState(null);
         setIsPredicting(false);
       }
       return;
     }
-    if (reqId !== activeRequestIdRef.current) return;
+    if (reqId !== activeRequestIdRef.current || runId !== activeRunIdRef.current) return;
     setIsPredicting(true);
     try {
       const predRes = await apiFetchJson<{ prediction: PredictionResult }>('/api/research/predict', {
@@ -532,11 +621,11 @@ export default function App() {
           },
         }),
       });
-      if (reqId !== activeRequestIdRef.current) return;
-      setDetectorPrediction(predRes.prediction);
+      if (reqId !== activeRequestIdRef.current || runId !== activeRunIdRef.current) return;
+      setPredictionState({ runId, data: predRes.prediction });
     } catch (err: any) {
-      if (reqId !== activeRequestIdRef.current) return;
-      setDetectorPrediction(null);
+      if (reqId !== activeRequestIdRef.current || runId !== activeRunIdRef.current) return;
+      setPredictionState(null);
       setErrorDetails({
         code: err?.code || 'PREDICTION_FAILED',
         message: err?.message || 'Unable to score response with selected detector.',
@@ -551,32 +640,38 @@ export default function App() {
   }
 
   function handleSelectedDetectorChange(nextDetectorId: string) {
-    setUsedBasicAnalysis(false);
+    if (inFlightRef.current) return;
+    setBasicAnalysisModelId(null);
     setSelectedDetectorId(nextDetectorId);
-    if (featuresResult && nextDetectorId && !inFlightRef.current) {
+    if (featuresResult && nextDetectorId) {
       const reqId = ++activeRequestIdRef.current;
+      const runId = activeRunIdRef.current;
+      inFlightRef.current = true;
       setErrorDetails(null);
-      setDetectorPrediction(null);
+      setPredictionState(null);
       setAnalysisStage('evaluating');
-      executeDetectorPrediction(reqId, featuresResult, nextDetectorId).finally(() => {
+      executeDetectorPrediction(reqId, runId, featuresResult, nextDetectorId).finally(() => {
+        inFlightRef.current = false;
         if (reqId === activeRequestIdRef.current) {
           setAnalysisStage('idle');
         }
       });
     } else if (!nextDetectorId) {
-      setDetectorPrediction(null);
+      setPredictionState(null);
     }
   }
 
   function handleRunBasicMarginalAnalysis(marginalModelId: string) {
     if (!featuresResult || !marginalModelId || inFlightRef.current) return;
     const reqId = ++activeRequestIdRef.current;
+    const runId = activeRunIdRef.current;
+    inFlightRef.current = true;
     setErrorDetails(null);
-    setDetectorPrediction(null);
-    setUsedBasicAnalysis(true);
-    setSelectedDetectorId(marginalModelId);
+    setPredictionState(null);
+    setBasicAnalysisModelId(marginalModelId);
     setAnalysisStage('evaluating');
-    executeDetectorPrediction(reqId, featuresResult, marginalModelId).finally(() => {
+    executeDetectorPrediction(reqId, runId, featuresResult, marginalModelId).finally(() => {
+      inFlightRef.current = false;
       if (reqId === activeRequestIdRef.current) {
         setAnalysisStage('idle');
       }
@@ -585,34 +680,36 @@ export default function App() {
 
   function handleSelectOfflineSample(sample: OfflineDemoSampleItem) {
     if (inFlightRef.current) return;
-    const reqId = ++activeRequestIdRef.current;
-    setErrorDetails(null);
-    setGenerationResult(null);
-    setDetectorPrediction(null);
-    setUsedBasicAnalysis(false);
+    const { runId, reqId } = beginNewAnalysisRun();
+    setGenerationState(null);
     setSelectedOfflineSampleId(sample.sample_id);
-    setImportedSampleContext({
-      sample_id: sample.sample_id,
-      group_id: sample.sample_id,
-      dataset_id: sample.dataset_id,
-      dataset_name: sample.dataset_name,
-      origin_type: sample.origin_type,
-      response_text: sample.response_text,
-      hallucinated: sample.target_label,
-      label_source: 'Persisted benchmark feature store',
-      source_model: sample.source_model || undefined,
-      is_offline_cached: true,
+    setImportedSampleState({
+      runId,
+      data: {
+        sample_id: sample.sample_id,
+        group_id: sample.sample_id,
+        dataset_id: sample.dataset_id,
+        dataset_name: sample.dataset_name,
+        origin_type: sample.origin_type,
+        response_text: sample.response_text,
+        hallucinated: sample.target_label,
+        label_source: 'Persisted benchmark feature store',
+        source_model: sample.source_model || undefined,
+        is_offline_cached: true,
+      },
     });
-    setExtractionResult(sample.extraction_result);
-    setFeaturesResult(sample.features);
+    setExtractionState({ runId, data: sample.extraction_result });
+    setFeaturesState({ runId, data: sample.features });
 
     if (selectedDetectorId) {
+      inFlightRef.current = true;
       setAnalysisStage('evaluating');
-      executeDetectorPrediction(reqId, sample.features, selectedDetectorId, {
+      executeDetectorPrediction(reqId, runId, sample.features, selectedDetectorId, {
         dataset_id: sample.dataset_id,
         origin_type: sample.origin_type,
         embedding_model: sample.extraction_result?.embedding_usage?.model || 'gemini-embedding-2',
       }).finally(() => {
+        inFlightRef.current = false;
         if (reqId === activeRequestIdRef.current) {
           setAnalysisStage('idle');
         }
@@ -622,45 +719,61 @@ export default function App() {
 
   function handleDetectModeChange(nextMode: DetectMode) {
     if (inFlightRef.current) return;
-    ++activeRequestIdRef.current;
     setDetectMode(nextMode);
-    setErrorDetails(null);
-    setAnalysisStage('idle');
-    setUsedBasicAnalysis(false);
     if (nextMode === 'offline') {
       if (offlineSamples.length > 0) {
         const target =
           offlineSamples.find((s) => s.sample_id === selectedOfflineSampleId) || offlineSamples[0];
         handleSelectOfflineSample(target);
+      } else {
+        beginNewAnalysisRun();
+        setGenerationState(null);
+        setImportedSampleState(null);
+        setAnalysisStage('idle');
       }
     } else {
+      beginNewAnalysisRun();
       setSelectedOfflineSampleId('');
-      setImportedSampleContext(null);
-      setGenerationResult(null);
-      setExtractionResult(null);
-      setFeaturesResult(null);
-      setDetectorPrediction(null);
+      setImportedSampleState(null);
+      setGenerationState(null);
+      setAnalysisStage('idle');
     }
   }
 
   async function runSignalAndFeaturePipeline(params: {
     reqId: number;
+    runId: number;
     sampleId: string;
     originType: ResponseOriginType | 'custom_upload';
     responseText: string;
     generationMetadata: GenerateResult['candidate_metadata'] | null;
     includeConfidence: boolean;
     datasetId: string | null;
+    structuralOnly?: boolean;
+    detectorIdOverride?: string;
   }) {
     const {
       reqId,
+      runId,
       sampleId,
       originType,
       responseText,
       generationMetadata,
       includeConfidence,
       datasetId,
+      structuralOnly,
+      detectorIdOverride,
     } = params;
+
+    const availableModels = trainedModels.length > 0 ? trainedModels : await ensureTrainedModelsLoaded();
+    const effectiveDetectorId =
+      detectorIdOverride ||
+      selectedDetectorId ||
+      findDefaultFullDetector(availableModels)?.model_id ||
+      '';
+    const runStructuralOnly = Boolean(
+      structuralOnly || isStructuralOnlyDetector(effectiveDetectorId, availableModels)
+    );
 
     setAnalysisStage('analysing_signals');
     const sigData = await apiFetchJson<SignalExtractionResult>('/api/signals', {
@@ -670,16 +783,16 @@ export default function App() {
         sample_id: sampleId,
         origin_type: originType,
         response_text: responseText,
-        generation_metadata: generationMetadata,
+        generation_metadata: runStructuralOnly ? null : generationMetadata,
         options: {
-          include_semantic: true,
-          include_confidence: includeConfidence,
+          include_semantic: !runStructuralOnly,
+          include_confidence: runStructuralOnly ? false : includeConfidence,
           include_structural: true,
         },
       }),
     });
-    if (reqId !== activeRequestIdRef.current) return;
-    setExtractionResult(sigData);
+    if (reqId !== activeRequestIdRef.current || runId !== activeRunIdRef.current) return;
+    setExtractionState({ runId, data: sigData });
 
     if (sigData.units && sigData.units.length > 0) {
       const featData = await apiFetchJson<FeatureExtractionOutput>('/api/features', {
@@ -691,27 +804,28 @@ export default function App() {
           lambda: relationalLambda,
         }),
       });
-      if (reqId !== activeRequestIdRef.current) return;
-      setFeaturesResult(featData);
+      if (reqId !== activeRequestIdRef.current || runId !== activeRunIdRef.current) return;
+      setFeaturesState({ runId, data: featData });
 
       setAnalysisStage('evaluating');
-      await executeDetectorPrediction(reqId, featData, selectedDetectorId, {
+      await executeDetectorPrediction(reqId, runId, featData, effectiveDetectorId, {
         dataset_id: datasetId,
         origin_type: originType,
-        embedding_model:
-          sigData.embedding_usage?.model ||
-          modelsSnapshot?.default_embedding_model ||
-          'gemini-embedding-2',
+        embedding_model: runStructuralOnly
+          ? null
+          : sigData.embedding_usage?.model ||
+            modelsSnapshot?.default_embedding_model ||
+            'gemini-embedding-2',
       });
     } else {
-      setFeaturesResult(null);
-      setDetectorPrediction(null);
+      setFeaturesState(null);
+      setPredictionState(null);
     }
   }
 
   async function handleAnalyzeSample(sample: CanonicalSampleRecord) {
     if (inFlightRef.current) return;
-    const reqId = ++activeRequestIdRef.current;
+    const { runId, reqId } = beginNewAnalysisRun();
     inFlightRef.current = true;
 
     const sampleOrigin: ResponseOriginType =
@@ -723,28 +837,27 @@ export default function App() {
     setDetectMode('paste');
     setActiveTab('detect');
     setIsExtracting(true);
-    setErrorDetails(null);
-    setGenerationResult(null);
+    setGenerationState(null);
     setSelectedOfflineSampleId('');
-    setUsedBasicAnalysis(false);
-    setImportedSampleContext({
-      sample_id: sample.sample_id,
-      group_id: sample.group_id,
-      dataset_id: sample.dataset_id,
-      dataset_name: activeDatasetManifest?.name || sample.dataset_id,
-      origin_type: sampleOrigin,
-      response_text: sample.response_text,
-      hallucinated: sample.hallucinated,
-      label_source: sample.label_source,
-      source_model: sample.source_model,
+    setImportedSampleState({
+      runId,
+      data: {
+        sample_id: sample.sample_id,
+        group_id: sample.group_id,
+        dataset_id: sample.dataset_id,
+        dataset_name: activeDatasetManifest?.name || sample.dataset_id,
+        origin_type: sampleOrigin,
+        response_text: sample.response_text,
+        hallucinated: sample.hallucinated,
+        label_source: sample.label_source,
+        source_model: sample.source_model,
+      },
     });
-    setExtractionResult(null);
-    setFeaturesResult(null);
-    setDetectorPrediction(null);
 
     try {
       await runSignalAndFeaturePipeline({
         reqId,
+        runId,
         sampleId: sample.sample_id,
         originType: sampleOrigin,
         responseText: sample.response_text,
@@ -753,7 +866,7 @@ export default function App() {
         datasetId: sample.dataset_id,
       });
     } catch (err: any) {
-      if (reqId === activeRequestIdRef.current) {
+      if (reqId === activeRequestIdRef.current && runId === activeRunIdRef.current) {
         setErrorDetails({
           code: err?.code || 'SAMPLE_ANALYSIS_FAILED',
           message: err.message || 'Failed to extract signals from benchmark sample.',
@@ -770,22 +883,25 @@ export default function App() {
     }
   }
 
-  async function handleGenerate() {
+  async function handleGenerate(options?: { requestLogprobsOverride?: boolean }) {
     if (inFlightRef.current || !questionText.trim()) return;
-    const reqId = ++activeRequestIdRef.current;
+    const { runId, reqId } = beginNewAnalysisRun();
     inFlightRef.current = true;
+
+    const effectiveLogprobs =
+      options?.requestLogprobsOverride !== undefined
+        ? options.requestLogprobsOverride
+        : requestLogprobs;
+    if (options?.requestLogprobsOverride !== undefined) {
+      setRequestLogprobs(options.requestLogprobsOverride);
+    }
 
     setIsGenerating(true);
     setIsExtracting(false);
     setAnalysisStage('generating');
-    setUsedBasicAnalysis(false);
-    setErrorDetails(null);
     setSelectedOfflineSampleId('');
-    setImportedSampleContext(null);
-    setGenerationResult(null);
-    setExtractionResult(null);
-    setFeaturesResult(null);
-    setDetectorPrediction(null);
+    setImportedSampleState(null);
+    setGenerationState(null);
 
     let generatedData: GenerateResult | null = null;
     try {
@@ -795,11 +911,20 @@ export default function App() {
         body: JSON.stringify({
           prompt: questionText,
           model: selectedModel,
-          request_logprobs: requestLogprobs,
+          request_logprobs: effectiveLogprobs,
         }),
       });
-      if (reqId !== activeRequestIdRef.current) return;
-      setGenerationResult(generatedData);
+      if (reqId !== activeRequestIdRef.current || runId !== activeRunIdRef.current) return;
+      if (!generatedData.response_text || !generatedData.response_text.trim()) {
+        throw Object.assign(
+          new Error('The target generation model returned an empty answer.'),
+          {
+            code: 'GENERATION_SERVICE_UNAVAILABLE',
+            technicalDetail: `Empty response_text returned by ${generatedData.model_name}.`,
+          }
+        );
+      }
+      setGenerationState({ runId, data: generatedData });
 
       // Refresh live capability status without mutating user-selected model
       apiFetchJson<ModelsSnapshotResponse>('/api/models')
@@ -812,6 +937,7 @@ export default function App() {
       setIsExtracting(true);
       await runSignalAndFeaturePipeline({
         reqId,
+        runId,
         sampleId: generatedData.request_id,
         originType: generatedData.origin_type || 'genuine_llm_generation',
         responseText: generatedData.response_text,
@@ -827,9 +953,9 @@ export default function App() {
           })
           .catch(() => {});
       }
-      if (reqId === activeRequestIdRef.current) {
+      if (reqId === activeRequestIdRef.current && runId === activeRunIdRef.current) {
         setErrorDetails({
-          code: err?.code || (generatedData ? 'EXTRACTION_ERROR' : 'GENERATION_FAILED'),
+          code: err?.code || (generatedData ? 'EMBEDDING_SERVICE_UNAVAILABLE' : 'GENERATION_FAILED'),
           message:
             err?.message ||
             (generatedData
@@ -850,32 +976,114 @@ export default function App() {
   }
 
   async function handleRetryAnalysisOnly() {
-    if (inFlightRef.current || !generationResult) return;
-    const reqId = ++activeRequestIdRef.current;
+    if (inFlightRef.current) return;
+    if (generationResult) {
+      const preservedGeneration = generationResult;
+      const { runId, reqId } = beginNewAnalysisRun();
+      inFlightRef.current = true;
+
+      setGenerationState({ runId, data: preservedGeneration });
+      setImportedSampleState(null);
+      setIsExtracting(true);
+
+      try {
+        await runSignalAndFeaturePipeline({
+          reqId,
+          runId,
+          sampleId: preservedGeneration.request_id,
+          originType: preservedGeneration.origin_type || 'genuine_llm_generation',
+          responseText: preservedGeneration.response_text,
+          generationMetadata: preservedGeneration.candidate_metadata,
+          includeConfidence: preservedGeneration.confidence_available,
+          datasetId: null,
+        });
+      } catch (err: any) {
+        if (reqId === activeRequestIdRef.current && runId === activeRunIdRef.current) {
+          setErrorDetails({
+            code: err?.code || 'EMBEDDING_SERVICE_UNAVAILABLE',
+            message: err?.message || 'Signal analysis failed.',
+            actionable: err?.actionable,
+            technicalDetail: err?.technicalDetail,
+          });
+        }
+      } finally {
+        inFlightRef.current = false;
+        if (reqId === activeRequestIdRef.current) {
+          setIsExtracting(false);
+          setAnalysisStage('idle');
+        }
+      }
+      return;
+    }
+
+    if (pastedAnswerText.trim()) {
+      await handleAnalyzeDirectResponseText();
+    }
+  }
+
+  async function handleRunBasicStructuralAnalysis() {
+    if (inFlightRef.current) return;
+    const availableModels = trainedModels.length > 0 ? trainedModels : await ensureTrainedModelsLoaded();
+    const m3Detector = findStructuralBasicDetector(availableModels);
+    if (!m3Detector) {
+      setErrorDetails({
+        code: 'NO_COMPATIBLE_DETECTOR',
+        message: 'No persisted structural-only (M3-T) detector artifact is available on the server.',
+      });
+      return;
+    }
+
+    const preservedGeneration = generationResult;
+    const preservedImported = importedSampleContext;
+    const targetText =
+      preservedGeneration?.response_text ||
+      preservedImported?.response_text ||
+      (detectMode === 'paste' ? pastedAnswerText.trim() : '');
+
+    if (!targetText) return;
+
+    const { runId, reqId } = beginNewAnalysisRun();
     inFlightRef.current = true;
 
+    if (preservedGeneration) {
+      setGenerationState({ runId, data: preservedGeneration });
+      setImportedSampleState(null);
+    } else if (preservedImported) {
+      setGenerationState(null);
+      setImportedSampleState({ runId, data: preservedImported });
+    } else {
+      setGenerationState(null);
+      setImportedSampleState(null);
+    }
+
+    setSelectedOfflineSampleId('');
+    setBasicAnalysisModelId(m3Detector.model_id);
     setIsExtracting(true);
-    setUsedBasicAnalysis(false);
-    setErrorDetails(null);
-    setExtractionResult(null);
-    setFeaturesResult(null);
-    setDetectorPrediction(null);
 
     try {
       await runSignalAndFeaturePipeline({
         reqId,
-        sampleId: generationResult.request_id,
-        originType: generationResult.origin_type || 'genuine_llm_generation',
-        responseText: generationResult.response_text,
-        generationMetadata: generationResult.candidate_metadata,
-        includeConfidence: generationResult.confidence_available,
-        datasetId: null,
+        runId,
+        sampleId:
+          preservedGeneration?.request_id ||
+          preservedImported?.sample_id ||
+          `direct_struct_${Date.now()}`,
+        originType:
+          preservedGeneration?.origin_type ||
+          preservedImported?.origin_type ||
+          'custom_upload',
+        responseText: targetText,
+        generationMetadata: null,
+        includeConfidence: false,
+        datasetId: preservedImported?.dataset_id || null,
+        structuralOnly: true,
+        detectorIdOverride: m3Detector.model_id,
       });
     } catch (err: any) {
-      if (reqId === activeRequestIdRef.current) {
+      if (reqId === activeRequestIdRef.current && runId === activeRunIdRef.current) {
         setErrorDetails({
-          code: err?.code || 'EXTRACTION_ERROR',
-          message: err?.message || 'Signal analysis failed.',
+          code: err?.code || 'STRUCTURAL_ANALYSIS_FAILED',
+          message: err?.message || 'Basic structural analysis failed.',
           actionable: err?.actionable,
           technicalDetail: err?.technicalDetail,
         });
@@ -891,23 +1099,19 @@ export default function App() {
 
   async function handleAnalyzeDirectResponseText() {
     if (inFlightRef.current || !pastedAnswerText.trim()) return;
-    const reqId = ++activeRequestIdRef.current;
+    const { runId, reqId } = beginNewAnalysisRun();
     inFlightRef.current = true;
 
     setIsExtracting(true);
-    setUsedBasicAnalysis(false);
-    setErrorDetails(null);
     setSelectedOfflineSampleId('');
-    setGenerationResult(null);
-    setImportedSampleContext(null);
-    setExtractionResult(null);
-    setFeaturesResult(null);
-    setDetectorPrediction(null);
+    setGenerationState(null);
+    setImportedSampleState(null);
 
     const directId = `direct_${Date.now()}`;
     try {
       await runSignalAndFeaturePipeline({
         reqId,
+        runId,
         sampleId: directId,
         originType: 'custom_upload',
         responseText: pastedAnswerText,
@@ -916,7 +1120,7 @@ export default function App() {
         datasetId: null,
       });
     } catch (err: any) {
-      if (reqId === activeRequestIdRef.current) {
+      if (reqId === activeRequestIdRef.current && runId === activeRunIdRef.current) {
         setErrorDetails({
           code: err?.code || 'DIRECT_EXTRACTION_FAILED',
           message: err.message || 'Signal extraction failed.',
@@ -937,6 +1141,11 @@ export default function App() {
     setRelationalLambda(nextLambda);
     if (!extractionResult || extractionResult.units.length === 0 || inFlightRef.current) return;
     const reqId = ++activeRequestIdRef.current;
+    const runId = activeRunIdRef.current;
+    inFlightRef.current = true;
+    setErrorDetails(null);
+    setPredictionState(null);
+    setAnalysisStage('analysing_signals');
     try {
       const featData = await apiFetchJson<FeatureExtractionOutput>('/api/features', {
         method: 'POST',
@@ -947,14 +1156,15 @@ export default function App() {
           lambda: nextLambda,
         }),
       });
-      if (reqId !== activeRequestIdRef.current) return;
-      setFeaturesResult(featData);
-      if (selectedDetectorId) {
+      if (reqId !== activeRequestIdRef.current || runId !== activeRunIdRef.current) return;
+      setFeaturesState({ runId, data: featData });
+      const activeTargetModel = basicAnalysisModelId || selectedDetectorId;
+      if (activeTargetModel) {
         setAnalysisStage('evaluating');
-        await executeDetectorPrediction(reqId, featData, selectedDetectorId);
+        await executeDetectorPrediction(reqId, runId, featData, activeTargetModel);
       }
     } catch (err: any) {
-      if (reqId === activeRequestIdRef.current) {
+      if (reqId === activeRequestIdRef.current && runId === activeRunIdRef.current) {
         setErrorDetails({
           code: err?.code || 'FEATURE_RECOMPUTE_ERROR',
           message: err.message || 'Failed to recompute features.',
@@ -962,6 +1172,7 @@ export default function App() {
         });
       }
     } finally {
+      inFlightRef.current = false;
       if (reqId === activeRequestIdRef.current) {
         setAnalysisStage('idle');
       }
@@ -1051,20 +1262,20 @@ export default function App() {
       {/* Main Content Shell */}
       <div className="flex-1 flex flex-col min-w-0">
         {/* Clean Top Header Bar */}
-        <header className="bg-[#FFFFFF] border-b border-[#DCE2E8] px-4 sm:px-8 h-14 flex items-center justify-between">
-          <div className="flex items-center gap-3">
+        <header className="bg-[#FFFFFF] border-b border-[#DCE2E8] px-4 sm:px-8 h-14 flex items-center justify-between gap-2 min-w-0">
+          <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
-              className="lg:hidden p-1.5 rounded border border-[#DCE2E8] text-[#162638] cursor-pointer"
+              className="lg:hidden p-1.5 rounded border border-[#DCE2E8] text-[#162638] cursor-pointer shrink-0"
               aria-label="Open navigation menu"
             >
               <Menu className="w-4 h-4" />
             </button>
-            <h1 className="text-sm font-semibold text-[#162638]">{activeNavTitle}</h1>
+            <h1 className="text-sm font-semibold text-[#162638] truncate">{activeNavTitle}</h1>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 shrink-0">
             {offlineSamples.length > 0 && !(activeTab === 'detect' && detectMode === 'offline') && (
               <button
                 type="button"
@@ -1072,7 +1283,7 @@ export default function App() {
                   handleDetectModeChange('offline');
                   handleNavigate('detect');
                 }}
-                className="cs-btn-secondary px-3 py-1.5 text-xs cursor-pointer"
+                className="cs-btn-secondary px-2.5 sm:px-3 py-1.5 text-xs cursor-pointer whitespace-nowrap"
               >
                 Offline Demo
               </button>
@@ -1081,7 +1292,7 @@ export default function App() {
         </header>
 
         {/* Active Page Canvas */}
-        <main className="flex-1 p-4 sm:p-8 max-w-6xl w-full mx-auto">
+        <main className="flex-1 p-4 sm:p-8 max-w-6xl w-full mx-auto min-w-0">
           {activeTab === 'overview' && (
             <OverviewView
               summary={researchSummary}
@@ -1113,14 +1324,21 @@ export default function App() {
               onLambdaChange={handleRecomputeFeaturesWithLambda}
               trainedModels={trainedModels}
               selectedDetectorId={selectedDetectorId}
+              activeDetectorId={basicAnalysisModelId || selectedDetectorId}
               onSelectedDetectorChange={handleSelectedDetectorChange}
-              onRunGenerate={handleGenerate}
+              onRunGenerate={() => handleGenerate()}
+              onRetryWithoutLogprobs={() => handleGenerate({ requestLogprobsOverride: false })}
               onRunPasteAnalyze={handleAnalyzeDirectResponseText}
               onRetryAnalysisOnly={handleRetryAnalysisOnly}
               onRunBasicMarginalAnalysis={handleRunBasicMarginalAnalysis}
+              onRunBasicStructuralAnalysis={handleRunBasicStructuralAnalysis}
+              hasStructuralDetector={Boolean(findStructuralBasicDetector(trainedModels))}
               isBusy={isGenerating || isExtracting || isPredicting}
               analysisStage={analysisStage}
-              usedBasicAnalysis={usedBasicAnalysis}
+              usedBasicAnalysis={
+                Boolean(basicAnalysisModelId) ||
+                isStructuralOnlyDetector(selectedDetectorId, trainedModels)
+              }
               errorDetails={errorDetails}
               generationResult={generationResult}
               importedSampleContext={importedSampleContext}
@@ -1187,6 +1405,12 @@ export default function App() {
               summary={researchSummary}
               isLoading={isLoadingSummary}
               onRefresh={refreshResearchSummary}
+              onDownloadBackup={() =>
+                apiDownloadFile(
+                  '/api/research/backup/export',
+                  `crosssignal_research_backup_${new Date().toISOString().slice(0, 10)}.zip`
+                )
+              }
             />
           )}
 
@@ -1244,8 +1468,8 @@ export default function App() {
 
       {/* MODAL 1: Import Custom Dataset */}
       {isImportModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-[#FFFFFF] border border-[#DCE2E8] rounded-md max-w-2xl w-full p-6 space-y-4 my-8">
+        <div className="fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+          <div className="bg-[#FFFFFF] border border-[#DCE2E8] rounded-md max-w-2xl w-full p-4 sm:p-6 space-y-4 my-4 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between pb-3 border-b border-[#DCE2E8]">
               <h3 className="text-base font-semibold text-[#162638]">Import Benchmark Dataset</h3>
               <button
@@ -1425,8 +1649,8 @@ export default function App() {
 
       {/* MODAL 2: Sample Schema & Spans Inspector */}
       {inspectingSample && (
-        <div className="fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-[#FFFFFF] border border-[#DCE2E8] rounded-md max-w-2xl w-full p-6 space-y-4 my-8">
+        <div className="fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+          <div className="bg-[#FFFFFF] border border-[#DCE2E8] rounded-md max-w-2xl w-full p-4 sm:p-6 space-y-4 my-4 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between pb-3 border-b border-[#DCE2E8]">
               <h3 className="text-base font-semibold text-[#162638]">
                 Record Details: {inspectingSample.sample_id}
@@ -1551,8 +1775,8 @@ export default function App() {
 
       {/* MODAL 3: Fetch Official Benchmark Subset */}
       {isOfficialModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-[#FFFFFF] border border-[#DCE2E8] rounded-md max-w-2xl w-full p-6 space-y-4 my-8">
+        <div className="fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+          <div className="bg-[#FFFFFF] border border-[#DCE2E8] rounded-md max-w-2xl w-full p-4 sm:p-6 space-y-4 my-4 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between pb-3 border-b border-[#DCE2E8]">
               <h3 className="text-base font-semibold text-[#162638]">
                 Import Official Benchmark Subset

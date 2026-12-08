@@ -104,10 +104,10 @@ export function DatasetsView(props: DatasetsViewProps) {
   });
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 min-w-0">
       {/* Header & Simple Actions */}
-      <section className="cs-card p-5 flex flex-wrap items-center justify-between gap-4">
-        <div>
+      <section className="cs-card p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4 min-w-0">
+        <div className="min-w-0">
           <h2 className="text-base font-semibold text-[#162638]">Datasets</h2>
           <p className="text-xs text-[#64748B] mt-0.5">
             Official benchmark subsets and demonstration fixtures with verified feature extraction
@@ -155,12 +155,82 @@ export function DatasetsView(props: DatasetsViewProps) {
         </div>
       </section>
 
-      {/* Dataset Summary Table */}
-      <section className="cs-card overflow-hidden">
-        <div className="px-5 py-3 border-b border-[#DCE2E8] bg-[#F4F6F9]">
+      {/* Dataset Summary: Mobile Card List (< sm) + Desktop Table (>= sm) */}
+      <section className="cs-card overflow-hidden min-w-0">
+        <div className="px-4 sm:px-5 py-3 border-b border-[#DCE2E8] bg-[#F4F6F9]">
           <h3 className="text-xs font-semibold text-[#162638]">Available Datasets</h3>
         </div>
-        <div className="overflow-x-auto">
+
+        {/* Mobile Cards (< sm) — zero horizontal scrolling */}
+        <div className="sm:hidden divide-y divide-[#DCE2E8]">
+          {datasetsList.map((ds) => {
+            const cov = covMap.get(ds.dataset_id);
+            const isSelected = ds.dataset_id === selectedDatasetId;
+            const isDemo = Boolean(
+              ds.is_demo_synthetic || ds.origin_type === 'demo_seed_dataset'
+            );
+            const total = ds.statistics.valid_records;
+            const extracted = cov?.extracted_samples ?? 0;
+            const eligible = cov?.eligible_samples ?? 0;
+
+            return (
+              <div
+                key={ds.dataset_id}
+                className={`p-4 space-y-2 text-xs min-w-0 ${
+                  isSelected ? 'bg-[#F4F6F9]' : 'bg-[#FFFFFF]'
+                }`}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="font-medium text-[#162638] break-words min-w-0">
+                    {formatDatasetDisplayName(ds.name)}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => onSelectDataset(ds.dataset_id)}
+                    className={`px-2.5 py-1 rounded text-xs shrink-0 cursor-pointer ${
+                      isSelected
+                        ? 'bg-[#244E7A] text-[#FFFFFF]'
+                        : 'border border-[#DCE2E8] bg-[#FFFFFF] text-[#162638]'
+                    }`}
+                  >
+                    {isSelected ? 'Selected' : 'Select'}
+                  </button>
+                </div>
+                <div className="grid grid-cols-2 gap-1.5 text-[11px] text-[#64748B] tabular-nums">
+                  <div>
+                    Responses: <span className="text-[#162638] font-medium">{total}</span>
+                  </div>
+                  <div>
+                    H=1 / H=0:{' '}
+                    <span className="text-[#162638]">
+                      {ds.statistics.positive_count} / {ds.statistics.negative_count}
+                    </span>
+                  </div>
+                  <div className="col-span-2">
+                    Extracted:{' '}
+                    <span className="text-[#162638]">
+                      {extracted > 0
+                        ? `${extracted} / ${total} (${eligible} usable)`
+                        : `0 / ${total}`}
+                    </span>
+                  </div>
+                  <div className="col-span-2">
+                    Provenance:{' '}
+                    <span className="text-[#162638]">
+                      {isDemo
+                        ? 'Demo seed (non-research)'
+                        : ds.origin_type === 'imported_benchmark'
+                        ? 'Official benchmark'
+                        : 'Custom upload'}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        <div className="hidden sm:block overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead className="border-b border-[#DCE2E8] text-[#64748B]">
               <tr>
@@ -234,7 +304,7 @@ export function DatasetsView(props: DatasetsViewProps) {
 
       {/* Active Dataset Details & Records Browser */}
       {activeDatasetManifest && (
-        <section className="cs-card p-5 space-y-4">
+        <section className="cs-card p-4 sm:p-5 space-y-4 min-w-0">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#DCE2E8] pb-3">
             <div className="min-w-0">
               <h3 className="text-sm font-semibold text-[#162638] break-words">
@@ -311,13 +381,13 @@ export function DatasetsView(props: DatasetsViewProps) {
                   </span>
                 </div>
 
-                <p className="text-xs text-[#162638] leading-relaxed line-clamp-3">
+                <p className="text-xs text-[#162638] leading-relaxed line-clamp-3 break-words">
                   {sample.response_text}
                 </p>
 
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                  <span className="text-[11px] text-[#64748B]">{sample.label_source}</span>
-                  <div className="flex items-center gap-2 text-xs">
+                  <span className="text-[11px] text-[#64748B] break-words">{sample.label_source}</span>
+                  <div className="flex flex-wrap items-center gap-2 text-xs">
                     <button
                       type="button"
                       onClick={() => onInspectSample(sample)}
@@ -399,7 +469,7 @@ export function DatasetsView(props: DatasetsViewProps) {
                   <span className="font-semibold text-[#162638]">
                     Grouped Train / Validation / Test Partitioning
                   </span>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
                       onClick={() =>
