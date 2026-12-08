@@ -1,0 +1,32 @@
+{
+  "manifest_version": "1.0.0",
+  "dataset_id": "ds_halueval_general_sample_3173ae3a",
+  "name": "HaluEval_General_Sample",
+  "source_format": "json",
+  "file_checksum_sha256": "3173ae3af970875948405d3017a7ac4395c251bbcb736ac247f554e9a214eaf6",
+  "canonical_schema_version": "1.0.0",
+  "import_timestamp": "2026-12-04T13:25:57.028Z",
+  "statistics": {
+    "total_raw_records": 8,
+    "valid_records": 8,
+    "positive_count": 3,
+    "negative_count": 5,
+    "unknown_label_count": 0,
+    "excluded_count": 0,
+    "exclusion_reasons": {},
+    "duplicate_responses_count": 0,
+    "distinct_groups_count": 5,
+    "quality_flags_summary": {},
+    "domain_coverage": {
+      "general_query": 8
+    },
+    "model_coverage": {
+      "chatgpt": 8
+    },
+    "average_word_count": 14.4
+  },
+  "label_mapping_policy": "Normalized Yes/True to 1, No/False to 0; unknown/ambiguous labels quarantined as null.",
+  "grouping_policy": "Normalized user query hash (grp_<sha256>) keeping all answers to identical questions in one partition.",
+  "exclusion_policy": "Records with empty response texts are excluded and tracked in manifest statistics.",
+  "confidence_free_mode_supported": true
+}

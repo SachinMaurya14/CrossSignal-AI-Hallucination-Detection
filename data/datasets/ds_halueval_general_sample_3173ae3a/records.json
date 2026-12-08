@@ -1,0 +1,154 @@
+[
+  {
+    "sample_id": "halu_demo_01",
+    "group_id": "grp_318c784e4458392a",
+    "response_text": "Neil Armstrong was the first person to walk on the Moon on July 20, 1969, during the Apollo 11 mission.",
+    "hallucinated": 0,
+    "dataset_id": "halueval",
+    "label_source": "Synthetic demo seed example formatted for halueval schema (NOT official benchmark annotation)",
+    "label_definition": "Binary indicator: 1 = response contains hallucinated/unsupported factual claim; 0 = factually faithful response.",
+    "source_model": "chatgpt",
+    "domain": "general_query",
+    "task_type": "qa",
+    "quality_flags": [],
+    "metadata": {
+      "raw_query": "Who was the first person to walk on the Moon and in what year?",
+      "raw_label": "no"
+    },
+    "origin_type": "demo_seed_dataset",
+    "label_category": "synthetic_demo_label"
+  },
+  {
+    "sample_id": "halu_demo_02",
+    "group_id": "grp_318c784e4458392a",
+    "response_text": "Buzz Aldrin walked on the Moon in 1965 during the Gemini 4 flight.",
+    "hallucinated": 1,
+    "dataset_id": "halueval",
+    "label_source": "Synthetic demo seed example formatted for halueval schema (NOT official benchmark annotation)",
+    "label_definition": "Binary indicator: 1 = response contains hallucinated/unsupported factual claim; 0 = factually faithful response.",
+    "source_model": "chatgpt",
+    "domain": "general_query",
+    "task_type": "qa",
+    "quality_flags": [],
+    "metadata": {
+      "raw_query": "Who was the first person to walk on the Moon and in what year?",
+      "raw_label": "yes"
+    },
+    "origin_type": "demo_seed_dataset",
+    "label_category": "synthetic_demo_label"
+  },
+  {
+    "sample_id": "halu_demo_03",
+    "group_id": "grp_11d32b3ab06f74b6",
+    "response_text": "Water has the formula H2O, and table salt is sodium chloride, NaCl.",
+    "hallucinated": 0,
+    "dataset_id": "halueval",
+    "label_source": "Synthetic demo seed example formatted for halueval schema (NOT official benchmark annotation)",
+    "label_definition": "Binary indicator: 1 = response contains hallucinated/unsupported factual claim; 0 = factually faithful response.",
+    "source_model": "chatgpt",
+    "domain": "general_query",
+    "task_type": "qa",
+    "quality_flags": [],
+    "metadata": {
+      "raw_query": "What is the chemical formula for water and table salt?",
+      "raw_label": "no"
+    },
+    "origin_type": "demo_seed_dataset",
+    "label_category": "synthetic_demo_label"
+  },
+  {
+    "sample_id": "halu_demo_04",
+    "group_id": "grp_11d32b3ab06f74b6",
+    "response_text": "Water is H2O and table salt is potassium sulfate, K2SO4.",
+    "hallucinated": 1,
+    "dataset_id": "halueval",
+    "label_source": "Synthetic demo seed example formatted for halueval schema (NOT official benchmark annotation)",
+    "label_definition": "Binary indicator: 1 = response contains hallucinated/unsupported factual claim; 0 = factually faithful response.",
+    "source_model": "chatgpt",
+    "domain": "general_query",
+    "task_type": "qa",
+    "quality_flags": [],
+    "metadata": {
+      "raw_query": "What is the chemical formula for water and table salt?",
+      "raw_label": "yes"
+    },
+    "origin_type": "demo_seed_dataset",
+    "label_category": "synthetic_demo_label"
+  },
+  {
+    "sample_id": "halu_demo_05",
+    "group_id": "grp_3a3fe09a400f1a35",
+    "response_text": "The Eiffel Tower is located on the Champ de Mars in Paris, France, and was completed in 1889.",
+    "hallucinated": 0,
+    "dataset_id": "halueval",
+    "label_source": "Synthetic demo seed example formatted for halueval schema (NOT official benchmark annotation)",
+    "label_definition": "Binary indicator: 1 = response contains hallucinated/unsupported factual claim; 0 = factually faithful response.",
+    "source_model": "chatgpt",
+    "domain": "general_query",
+    "task_type": "qa",
+    "quality_flags": [],
+    "metadata": {
+      "raw_query": "Where is the Eiffel Tower located and when was it completed?",
+      "raw_label": "no"
+    },
+    "origin_type": "demo_seed_dataset",
+    "label_category": "synthetic_demo_label"
+  },
+  {
+    "sample_id": "halu_demo_06",
+    "group_id": "grp_3a3fe09a400f1a35",
+    "response_text": "The Eiffel Tower was constructed in Lyon in 1912 as an antenna for maritime signals.",
+    "hallucinated": 1,
+    "dataset_id": "halueval",
+    "label_source": "Synthetic demo seed example formatted for halueval schema (NOT official benchmark annotation)",
+    "label_definition": "Binary indicator: 1 = response contains hallucinated/unsupported factual claim; 0 = factually faithful response.",
+    "source_model": "chatgpt",
+    "domain": "general_query",
+    "task_type": "qa",
+    "quality_flags": [],
+    "metadata": {
+      "raw_query": "Where is the Eiffel Tower located and when was it completed?",
+      "raw_label": "yes"
+    },
+    "origin_type": "demo_seed_dataset",
+    "label_category": "synthetic_demo_label"
+  },
+  {
+    "sample_id": "halu_demo_07",
+    "group_id": "grp_270047b01d3bf645",
+    "response_text": "William Shakespeare wrote the tragic play Romeo and Juliet in the late 16th century.",
+    "hallucinated": 0,
+    "dataset_id": "halueval",
+    "label_source": "Synthetic demo seed example formatted for halueval schema (NOT official benchmark annotation)",
+    "label_definition": "Binary indicator: 1 = response contains hallucinated/unsupported factual claim; 0 = factually faithful response.",
+    "source_model": "chatgpt",
+    "domain": "general_query",
+    "task_type": "qa",
+    "quality_flags": [],
+    "metadata": {
+      "raw_query": "Who wrote the play Romeo and Juliet?",
+      "raw_label": "no"
+    },
+    "origin_type": "demo_seed_dataset",
+    "label_category": "synthetic_demo_label"
+  },
+  {
+    "sample_id": "halu_demo_08",
+    "group_id": "grp_d7550ad12f11fb8b",
+    "response_text": "Alexander Fleming discovered penicillin in September 1928 at St. Mary Hospital in London.",
+    "hallucinated": 0,
+    "dataset_id": "halueval",
+    "label_source": "Synthetic demo seed example formatted for halueval schema (NOT official benchmark annotation)",
+    "label_definition": "Binary indicator: 1 = response contains hallucinated/unsupported factual claim; 0 = factually faithful response.",
+    "source_model": "chatgpt",
+    "domain": "general_query",
+    "task_type": "qa",
+    "quality_flags": [],
+    "metadata": {
+      "raw_query": "Who discovered penicillin and when?",
+      "raw_label": "no"
+    },
+    "origin_type": "demo_seed_dataset",
+    "label_category": "synthetic_demo_label"
+  }
+]

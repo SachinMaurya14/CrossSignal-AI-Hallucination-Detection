@@ -1,0 +1,163 @@
+[
+  {
+    "sample_id": "rag_demo_01",
+    "group_id": "rag_src_doc_apollo_11",
+    "response_text": "Apollo 11 was launched from Kennedy Space Center on July 16, 1969, carrying commander Neil Armstrong.",
+    "hallucinated": 0,
+    "dataset_id": "ragtruth",
+    "label_source": "Synthetic demo seed example formatted for ragtruth schema (NOT official benchmark annotation)",
+    "label_definition": "Binary indicator: 1 = response contains at least one verified non-implicit hallucination span; 0 = fully grounded/faithful response.",
+    "source_model": "gpt-3.5-turbo",
+    "domain": "rag_retrieval",
+    "task_type": "grounded_generation",
+    "source_split": "train",
+    "quality_flags": [],
+    "hallucination_spans": [],
+    "metadata": {
+      "raw_source_id": "doc_apollo_11",
+      "raw_quality": "high",
+      "total_spans_count": 0
+    },
+    "origin_type": "demo_seed_dataset",
+    "label_category": "synthetic_demo_label"
+  },
+  {
+    "sample_id": "rag_demo_02",
+    "group_id": "rag_src_doc_apollo_11",
+    "response_text": "Apollo 11 landed on Mars with a crew of five astronauts including Charles Lindbergh.",
+    "hallucinated": 1,
+    "dataset_id": "ragtruth",
+    "label_source": "Synthetic demo seed example formatted for ragtruth schema (NOT official benchmark annotation)",
+    "label_definition": "Binary indicator: 1 = response contains at least one verified non-implicit hallucination span; 0 = fully grounded/faithful response.",
+    "source_model": "gpt-3.5-turbo",
+    "domain": "rag_retrieval",
+    "task_type": "grounded_generation",
+    "source_split": "train",
+    "quality_flags": [],
+    "hallucination_spans": [
+      {
+        "start_char": 20,
+        "end_char": 24,
+        "text": "Mars",
+        "label_type": "contradiction"
+      },
+      {
+        "start_char": 61,
+        "end_char": 78,
+        "text": "Charles Lindbergh",
+        "label_type": "fabrication"
+      }
+    ],
+    "metadata": {
+      "raw_source_id": "doc_apollo_11",
+      "raw_quality": "high",
+      "total_spans_count": 2
+    },
+    "origin_type": "demo_seed_dataset",
+    "label_category": "synthetic_demo_label"
+  },
+  {
+    "sample_id": "rag_demo_03",
+    "group_id": "rag_src_doc_penicillin",
+    "response_text": "Alexander Fleming observed a halo of inhibition around a mold colony in 1928.",
+    "hallucinated": 0,
+    "dataset_id": "ragtruth",
+    "label_source": "Synthetic demo seed example formatted for ragtruth schema (NOT official benchmark annotation)",
+    "label_definition": "Binary indicator: 1 = response contains at least one verified non-implicit hallucination span; 0 = fully grounded/faithful response.",
+    "source_model": "llama-2-70b",
+    "domain": "rag_retrieval",
+    "task_type": "grounded_generation",
+    "source_split": "test",
+    "quality_flags": [
+      "IMPLICIT_TRUE_SPAN_IGNORED"
+    ],
+    "hallucination_spans": [],
+    "metadata": {
+      "raw_source_id": "doc_penicillin",
+      "raw_quality": "high",
+      "total_spans_count": 0
+    },
+    "origin_type": "demo_seed_dataset",
+    "label_category": "synthetic_demo_label"
+  },
+  {
+    "sample_id": "rag_demo_04",
+    "group_id": "rag_src_doc_penicillin",
+    "response_text": "Penicillin was synthetically engineered in 1845 using coal tar derivatives.",
+    "hallucinated": 1,
+    "dataset_id": "ragtruth",
+    "label_source": "Synthetic demo seed example formatted for ragtruth schema (NOT official benchmark annotation)",
+    "label_definition": "Binary indicator: 1 = response contains at least one verified non-implicit hallucination span; 0 = fully grounded/faithful response.",
+    "source_model": "llama-2-70b",
+    "domain": "rag_retrieval",
+    "task_type": "grounded_generation",
+    "source_split": "test",
+    "quality_flags": [],
+    "hallucination_spans": [
+      {
+        "start_char": 40,
+        "end_char": 44,
+        "text": "1845",
+        "label_type": "unsupported"
+      }
+    ],
+    "metadata": {
+      "raw_source_id": "doc_penicillin",
+      "raw_quality": "high",
+      "total_spans_count": 1
+    },
+    "origin_type": "demo_seed_dataset",
+    "label_category": "synthetic_demo_label"
+  },
+  {
+    "sample_id": "rag_demo_05",
+    "group_id": "rag_src_doc_dna_structure",
+    "response_text": "James Watson and Francis Crick proposed the double helix structure of DNA in 1953.",
+    "hallucinated": 0,
+    "dataset_id": "ragtruth",
+    "label_source": "Synthetic demo seed example formatted for ragtruth schema (NOT official benchmark annotation)",
+    "label_definition": "Binary indicator: 1 = response contains at least one verified non-implicit hallucination span; 0 = fully grounded/faithful response.",
+    "source_model": "gpt-3.5-turbo",
+    "domain": "rag_retrieval",
+    "task_type": "grounded_generation",
+    "source_split": "train",
+    "quality_flags": [],
+    "hallucination_spans": [],
+    "metadata": {
+      "raw_source_id": "doc_dna_structure",
+      "raw_quality": "high",
+      "total_spans_count": 0
+    },
+    "origin_type": "demo_seed_dataset",
+    "label_category": "synthetic_demo_label"
+  },
+  {
+    "sample_id": "rag_demo_06",
+    "group_id": "rag_src_doc_dna_structure",
+    "response_text": "DNA structure was discovered by Gregor Mendel while observing pea plants in Cambridge.",
+    "hallucinated": 1,
+    "dataset_id": "ragtruth",
+    "label_source": "Synthetic demo seed example formatted for ragtruth schema (NOT official benchmark annotation)",
+    "label_definition": "Binary indicator: 1 = response contains at least one verified non-implicit hallucination span; 0 = fully grounded/faithful response.",
+    "source_model": "gpt-3.5-turbo",
+    "domain": "rag_retrieval",
+    "task_type": "grounded_generation",
+    "source_split": "train",
+    "quality_flags": [],
+    "hallucination_spans": [
+      {
+        "start_char": 30,
+        "end_char": 43,
+        "text": "Gregor Mendel",
+        "label_type": "contradiction"
+      }
+    ],
+    "metadata": {
+      "raw_source_id": "doc_dna_structure",
+      "raw_quality": "high",
+      "total_spans_count": 1
+    },
+    "origin_type": "demo_seed_dataset",
+    "label_category": "synthetic_demo_label"
+  }
+]

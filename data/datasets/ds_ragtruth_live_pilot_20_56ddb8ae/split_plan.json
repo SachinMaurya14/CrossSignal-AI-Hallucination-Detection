@@ -1,0 +1,81 @@
+{
+  "split_id": "split_ds_ragtruth_live_pilot_20_56ddb8ae_s42_5bc30b5547",
+  "split_fingerprint": "5bc30b5547bf95e2d80440d58d38ed06005b9cf774e19f060095952adefb1e0d",
+  "dataset_id": "ds_ragtruth_live_pilot_20_56ddb8ae",
+  "created_at": "2026-12-04T14:20:34.654Z",
+  "random_seed": 42,
+  "algorithm": "stratified_group",
+  "respected_source_splits": false,
+  "target_ratios": {
+    "train": 0.7,
+    "validation": 0.15,
+    "test": 0.15
+  },
+  "group_leakage_detected": false,
+  "exact_duplicate_leakage_detected": false,
+  "near_duplicate_leakage_detected": false,
+  "stratification_status": "optimal",
+  "partitions": {
+    "train": {
+      "name": "train",
+      "group_count": 2,
+      "sample_count": 8,
+      "positive_count": 2,
+      "negative_count": 6,
+      "unknown_count": 0,
+      "positive_ratio": 0.25,
+      "sample_ids": [
+        "0",
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "18",
+        "19"
+      ]
+    },
+    "validation": {
+      "name": "validation",
+      "group_count": 1,
+      "sample_count": 6,
+      "positive_count": 0,
+      "negative_count": 6,
+      "unknown_count": 0,
+      "positive_ratio": 0,
+      "sample_ids": [
+        "12",
+        "13",
+        "14",
+        "15",
+        "16",
+        "17"
+      ]
+    },
+    "test": {
+      "name": "test",
+      "group_count": 1,
+      "sample_count": 6,
+      "positive_count": 1,
+      "negative_count": 5,
+      "unknown_count": 0,
+      "positive_ratio": 0.1667,
+      "sample_ids": [
+        "6",
+        "7",
+        "8",
+        "9",
+        "10",
+        "11"
+      ]
+    }
+  },
+  "audit_log": [
+    "Initiating grouped split with seed 42 on 20 records.",
+    "Target ratios: Train 70.0%, Val 15.0%, Test 15.0%.",
+    "Identified 4 distinct grouping keys.",
+    "Official source_split preservation unavailable (insufficient train/test group coverage); falling back to stratified_group.",
+    "Mathematical group overlap verification: PASSED (0% Overlap).",
+    "Exact response duplication check across partitions: CLEAN."
+  ]
+}

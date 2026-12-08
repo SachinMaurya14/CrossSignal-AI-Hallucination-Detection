@@ -1,0 +1,35 @@
+{
+  "manifest_version": "1.0.0",
+  "dataset_id": "ds_ragtruth_response_sample_fdb3d3e2",
+  "name": "RAGTruth_Response_Sample",
+  "source_format": "jsonl",
+  "file_checksum_sha256": "fdb3d3e243ef93c72293acadeeed4d20365d5abbd9dc1a9da087946ef25cf5bb",
+  "canonical_schema_version": "1.0.0",
+  "import_timestamp": "2026-12-04T13:25:57.030Z",
+  "statistics": {
+    "total_raw_records": 6,
+    "valid_records": 6,
+    "positive_count": 3,
+    "negative_count": 3,
+    "unknown_label_count": 0,
+    "excluded_count": 0,
+    "exclusion_reasons": {},
+    "duplicate_responses_count": 0,
+    "distinct_groups_count": 3,
+    "quality_flags_summary": {
+      "IMPLICIT_TRUE_SPAN_IGNORED": 1
+    },
+    "domain_coverage": {
+      "rag_retrieval": 6
+    },
+    "model_coverage": {
+      "gpt-3.5-turbo": 4,
+      "llama-2-70b": 2
+    },
+    "average_word_count": 13.3
+  },
+  "label_mapping_policy": "Verified non-implicit hallucination spans aggregate to 1; clean empty spans aggregate to 0; implicit_true ignored as non-hallucination.",
+  "grouping_policy": "Source passage identifier (rag_src_<source_id>) ensuring all generations from one source stay together.",
+  "exclusion_policy": "Records with empty response texts are excluded and tracked in manifest statistics.",
+  "confidence_free_mode_supported": true
+}

@@ -1,0 +1,873 @@
+# PHASE 6.2 — ACTUAL MACHINE LEARNING HALLUCINATION DETECTOR
+
+## 1. Role and Project Context
+
+Act as a senior machine learning research scientist, statistical engineer, and full-stack software architect.
+
+Continue development of the existing CrossSignal Research Platform from Phase 6.1.
+
+Our objective is to develop and scientifically evaluate a lightweight, single-pass hallucination detection technique based on cross-signal relational dynamics.
+
+The central research hypothesis is:
+
+I(H; R | B) > 0
+
+Where:
+
+- H is the benchmark-defined hallucination label.
+- B represents conventional marginal signal summaries.
+- R represents cross-signal relational information.
+- The proposed detector predicts hallucination risk using B + R.
+
+The purpose is to determine whether relational information contributes genuine incremental predictive value.
+
+Do not assume that the hypothesis is already established.
+
+We have a strict project deadline of Tuesday, December 8, 2026. Prioritize genuine end-to-end functionality and scientific validity over unnecessary infrastructure, decorative UI, or advanced secondary experiments.
+
+## 2. Existing Verified State
+
+According to the Phase 6.1 completion report:
+
+- Existing React + TypeScript + Express + Vite architecture.
+- 88/88 reported passing offline tests.
+- Genuine RAGTruth benchmark ingestion.
+- 20 official benchmark pilot records.
+- 3 positive and 17 negative labels.
+- Only 4 independent groups in the current pilot.
+- 119 genuine sentence embeddings.
+- 20/20 eligible ST feature records.
+- Persistent feature cache.
+- Successful recovery from embedding quota errors.
+- Re-extraction with changed lambda without additional embedding API calls.
+- Separate ST and SCT configurations.
+- No genuine token log-probabilities from currently configured Gemini models.
+- No trained classifiers.
+- No actual hallucination probability prediction.
+- No probability calibration.
+
+Inspect the actual existing implementation and preserve all working functionality.
+
+The current 20-sample pilot is insufficient for scientific performance claims.
+
+## 3. Architecture Preservation
+
+Do not rebuild the application.
+
+Preserve:
+
+- Existing frontend layout and navigation.
+- Existing Express backend and API router.
+- Existing dataset ingestion and persistence.
+- Existing grouped splitter.
+- Existing batch extraction jobs.
+- Existing embedding cache.
+- Existing mathematical feature functions.
+- Existing feature schemas and reproducibility manifests.
+- All Phase 2 through Phase 6.1 functionality.
+
+Use the existing Node.js and TypeScript architecture.
+
+Implement lightweight machine learning directly in TypeScript or use a carefully verified compatible numerical library if genuinely necessary.
+
+Do not introduce a second backend, Python microservice, duplicate server, external paid ML service, or unnecessary framework migration.
+
+Keep model training and prediction on the backend.
+
+## 4. Immediate Runtime Bug Fix
+
+The current application preview displays:
+
+UNEXPECTED_HTML_RESPONSE
+
+API endpoint returned HTML (HTTP 200) instead of JSON.
+
+The Single-Pass Signal Analyzer is affected.
+
+Investigate the actual root cause instead of merely hiding the error message.
+
+Inspect:
+
+- Exact failing request URL.
+- HTTP method.
+- Frontend origin and base URL.
+- Vite middleware and proxy configuration.
+- Express route mounting order.
+- API route definitions.
+- AI Studio preview routing.
+- Production and development behavior.
+- Response Content-Type.
+- SPA fallback behavior.
+- Whether the request reaches Express.
+
+Requirements:
+
+1. Use correct same-origin API routing when supported by the deployment architecture.
+2. Ensure the browser preview reaches the actual existing backend.
+3. Preserve JSON errors for unmatched API routes.
+4. Do not convert HTML responses into fake successful JSON.
+5. Verify actual browser-preview API calls, not only localhost curl.
+6. Verify GET /api/health, GET /api/models, generation, signal extraction, and feature extraction.
+7. Keep the verified responsive generation model as the preferred default when supported by current live observations.
+8. Do not repeatedly probe known rejected logprob configurations.
+9. Preserve capability information with its observation timestamp and distinguish historical observations from current-process verification.
+10. Report any preview-proxy limitation that cannot be resolved within the environment.
+
+Do not claim the issue is fixed unless the affected browser workflow genuinely executes.
+
+This should be a focused repair, not another complete infrastructure phase.
+
+## 5. Genuine Benchmark Expansion
+
+Extend the existing RAGTruth dataset workflow to support a larger real research cohort.
+
+Use the existing verified official data source and adapter.
+
+Do not fabricate benchmark records.
+
+Targets:
+
+- Existing 20 records: smoke testing only.
+- Approximately 100 records: initial detector functionality.
+- Approximately 300–500 records: preliminary research evaluation target.
+- Larger cohorts: optional and explicitly initiated.
+
+Select samples deterministically using existing grouped selection functions.
+
+Preserve independent source groups, generator provenance, task categories, and label definitions.
+
+Prefer a representative grouped subset rather than selecting examples that are easy for the detector.
+
+If the selected cohort is deliberately class-balanced or stratified by label, record the selection procedure and resulting prevalence.
+
+Do not treat probabilities calibrated on an artificially balanced dataset as automatically calibrated for the original benchmark prevalence.
+
+Do not automatically launch an expensive full benchmark extraction.
+
+Use existing persistent embeddings and feature caches.
+
+Expose actual quota-aware workload estimates and progress.
+
+If the API quota prevents expansion, still implement and test the complete training engine, but distinguish software smoke testing from genuine scientific evaluation.
+
+## 6. Training Readiness Validation
+
+Before allowing scientific training, inspect:
+
+- Total eligible sample count.
+- Positive and negative sample counts.
+- Independent group count.
+- Per-split sample count.
+- Per-split class counts.
+- Per-split independent groups.
+- Feature availability.
+- Feature schema compatibility.
+- Missing or degenerate relational features.
+- Duplicate and group leakage.
+- Dataset fingerprint.
+- Split fingerprint.
+- Demo or synthetic origin flags.
+
+Do not allow a standard scientific evaluation if the training, validation, or test partition lacks a required class.
+
+Do not silently change or resplit the test set to manufacture better results.
+
+Introduce explicit readiness levels:
+
+SMOKE_TEST_ONLY
+
+PRELIMINARY_RESEARCH
+
+RESEARCH_EVALUATION_READY
+
+BLOCKED
+
+Any numerical minimum-sample rules must be documented as operational safeguards, not universal statistical guarantees.
+
+The current 20-record, four-group pilot must be classified as SMOKE_TEST_ONLY.
+
+M7 calibration readiness must be assessed separately from M6 feature readiness.
+
+Feature availability alone does not mean a statistically valid training or calibration experiment is possible.
+
+## 7. Explicit ST and SCT Experimental Configurations
+
+### ST Configuration
+
+Uses genuine semantic and structural signals.
+
+Supported models:
+
+- M2-S: Semantic marginal features only.
+- M3-T: Structural marginal features only.
+- M4-ST: Semantic and structural marginal features.
+- M5-ST: Semantic-structural relational features only.
+- M6-ST: Marginal plus relational features.
+- M7-ST: Calibrated M6-ST, when sufficient calibration data exists.
+
+### SCT Configuration
+
+Uses genuine semantic, confidence, and structural signals.
+
+Supported architecture:
+
+- M1-C: Genuine confidence marginal features.
+- M2-S: Semantic marginal features.
+- M3-T: Structural marginal features.
+- M4-SCT: All three marginal feature families.
+- M5-SCT: Full three-signal relational features.
+- M6-SCT: Marginal plus relational features.
+- M7-SCT: Calibrated full detector.
+
+SCT training must remain explicitly unavailable when genuine confidence metadata is missing.
+
+Do not silently switch SCT to ST.
+
+Do not fabricate confidence values.
+
+Do not represent ST results as validation of the full SCT hypothesis.
+
+Do not fabricate high-confidence hallucination experiments without genuine confidence telemetry.
+
+## 8. Actual Logistic Regression Implementation
+
+Implement a genuine binary logistic regression classifier with L2 regularization.
+
+For feature vector x:
+
+z = w · x + b
+
+p = sigmoid(z)
+
+p represents the estimated probability of the benchmark-defined positive hallucination label under the fitted model.
+
+Training objective:
+
+L = mean(binary cross entropy) + (alpha / 2) × squared L2 norm of w
+
+Do not regularize the bias unless explicitly documented.
+
+Implement or reuse numerically stable calculations for:
+
+- Sigmoid.
+- Binary cross-entropy.
+- Gradient computation.
+- Regularization.
+- Parameter updates.
+- Convergence detection.
+
+Use deterministic full-batch optimization or a verified deterministic optimizer suitable for small feature matrices.
+
+Record:
+
+- Initialization.
+- Learning rate or optimizer configuration.
+- Maximum iterations.
+- Convergence tolerance.
+- L2 regularization strength.
+- Actual iterations.
+- Training loss history.
+- Convergence status.
+- Learned coefficients and intercept.
+
+Reject NaN, Infinity, malformed feature matrices, and invalid labels.
+
+Do not return random, manually assigned, or hardcoded model coefficients.
+
+Do not use Gemini or another LLM to generate prediction scores.
+
+Add gradient verification against numerical finite differences.
+
+Verify on known synthetic fixtures that actual optimization reduces the objective and learns meaningful coefficients.
+
+Synthetic fixtures must remain software tests only.
+
+## 9. Feature Preprocessing and Leakage Prevention
+
+Implement a reusable fitted preprocessing pipeline.
+
+Requirements:
+
+- Stable feature names.
+- Deterministic feature ordering.
+- Training-only feature scaling.
+- Training-only missing-value handling.
+- Explicit zero-variance handling.
+- Feature schema compatibility validation.
+- Persistence of fitted preprocessing parameters.
+
+Standardization:
+
+x_scaled = (x - training_mean) / training_std
+
+Never calculate scaling parameters using validation or test data.
+
+If a feature is undefined because the required signal is fundamentally unavailable, do not impute it to make an incompatible ST or SCT model appear executable.
+
+For optional missing numerical features within an otherwise eligible cohort, use a predeclared training-only handling policy.
+
+Prefer strict complete-feature eligibility for the primary M4 versus M6 comparison where practicable.
+
+Record all exclusions and missing-value policies.
+
+Ground-truth labels must remain targets only.
+
+Never include:
+
+- Reference answers.
+- Annotation spans.
+- Ground-truth labels.
+- Benchmark verdict text.
+- Source record IDs.
+- Dataset IDs.
+- Split labels.
+- Label-derived metadata.
+
+in the predictor feature vector.
+
+Response length or valid observation counts may be legitimate predictors if explicitly part of the marginal baseline, but must not encode annotation availability or dataset artifacts.
+
+## 10. Actual Experimental Model Registry
+
+Create a genuine model registry mapping each experimental model to its exact permitted feature columns.
+
+Implement executable feature selectors for M1–M6 under compatible configurations.
+
+M7 must wrap the corresponding trained M6 model with a genuine fitted probability calibration layer.
+
+Model feature definitions must be versioned and persisted.
+
+M4 must contain only order-insensitive marginal features.
+
+M5 must contain only relational features.
+
+M6 must contain the exact union of the corresponding M4 and M5 features.
+
+Do not accidentally include relational scores in M4.
+
+Do not include arbitrary model-specific metadata as predictors.
+
+For M4 versus M6 comparisons:
+
+- Use identical sample IDs.
+- Use identical training partitions.
+- Use identical validation partitions.
+- Use identical test partitions.
+- Use comparable optimization protocols.
+- Use the same predeclared hyperparameter search budget.
+
+The models can learn different coefficients, but the experimental data must remain paired.
+
+Report strict identical-cohort verification using actual sample IDs.
+
+## 11. Class Imbalance and Baseline Controls
+
+The pilot dataset is strongly imbalanced.
+
+Do not rely on accuracy alone.
+
+Implement basic baseline predictors:
+
+1. Majority-class classifier.
+2. Constant probability predictor using the training-set positive prevalence.
+3. Optional simple response-length baseline for identifying length-related confounding.
+
+All baseline probabilities and thresholds must be derived from training or validation data according to their purpose.
+
+Provide optional class-weighted logistic regression.
+
+If class weighting is enabled:
+
+- Calculate weights from training labels only.
+- Record the weighting policy.
+- Apply the same policy across comparable models.
+- Clearly distinguish weighted model scores from calibrated real-world probabilities.
+
+Do not oversample or rebalance the test set to improve reported performance.
+
+## 12. Training and Hyperparameter Selection
+
+Create an executable training engine that consumes actual persisted Phase 6.1 feature records.
+
+Training workflow:
+
+Feature job selection
+→ Configuration compatibility validation
+→ Cohort selection
+→ Split verification
+→ Training-only preprocessing
+→ Model optimization
+→ Validation-based model selection
+→ Model persistence
+→ Evaluation readiness
+
+Use a small fixed, documented hyperparameter grid for L2 regularization if sufficient validation data exists.
+
+Keep the search budget small and comparable between M4 and M6.
+
+Select hyperparameters using validation log-loss as the primary criterion.
+
+Do not optimize hyperparameters using test-set metrics.
+
+Do not tune lambda on the test set.
+
+Default lambda should remain 1.0 unless a predeclared validation-only selection procedure is implemented.
+
+Persist the actual model selected through validation.
+
+If the validation set is inadequate, block scientific hyperparameter selection or use a clearly documented fixed configuration for smoke testing.
+
+## 13. Probability Calibration — M7
+
+Implement genuine Platt scaling as the initial probability calibration method.
+
+Given trained M6 logit z:
+
+p_calibrated = sigmoid(a × z + c)
+
+Fit a and c using independent held-out calibration predictions and ground-truth labels.
+
+Do not fit calibration on the final test set.
+
+Do not fit the calibrator using the same in-sample predictions used to train the base detector.
+
+Where sufficient data exists, use a dedicated calibration subset separated from hyperparameter selection.
+
+Alternatively, implement a leakage-safe grouped out-of-fold calibration procedure.
+
+If neither is statistically feasible, mark M7 as unavailable rather than manufacturing a calibrated detector.
+
+Calibration readiness must verify:
+
+- Both classes represented.
+- Sufficient independent groups.
+- No training-calibration leakage.
+- No calibration-test leakage.
+- Valid finite scores.
+- Successful optimizer convergence.
+
+Expose:
+
+- Raw M6 probability.
+- Calibrated M7 probability when available.
+- Calibration dataset and fingerprint.
+- Calibration method.
+- Calibration status.
+
+Do not claim that raw sigmoid output is automatically well calibrated.
+
+## 14. Validation-Based Decision Thresholds
+
+Implement classification threshold selection using validation data only.
+
+Support clearly documented policies such as:
+
+- Fixed 0.5 threshold as a reference baseline.
+- Validation-selected F1 threshold.
+- Validation-selected balanced accuracy threshold.
+- Optional explicitly configured precision-recall tradeoff.
+
+Record the selected threshold, criterion, and validation cohort.
+
+The final test partition must never determine the threshold.
+
+Do not define arbitrary low, medium, or high hallucination-risk bands and present them as scientifically established.
+
+If confidence or calibration is insufficient, expose the score with an appropriate limitation rather than false certainty.
+
+## 15. Model Persistence
+
+Create a versioned persistent trained-model registry.
+
+Every trained model artifact must include:
+
+- Model ID.
+- Experimental model ID.
+- ST or SCT configuration.
+- Algorithm.
+- Feature names and ordering.
+- Feature schema version.
+- Signal schema version.
+- Embedding provider and model.
+- Dataset fingerprint.
+- Extraction job fingerprint.
+- Split fingerprint.
+- Training sample IDs or reproducible manifest.
+- Validation sample IDs or manifest.
+- Fitted preprocessing parameters.
+- Learned coefficients.
+- Learned intercept.
+- Training hyperparameters.
+- Class-weight policy.
+- Training loss and convergence information.
+- Calibration parameters, if available.
+- Threshold and selection policy.
+- Training timestamp.
+- Model artifact fingerprint.
+- Research readiness status.
+
+Persist artifacts across server restarts.
+
+Use safe atomic writes and validated loading.
+
+Never silently load an incompatible or corrupted model.
+
+Do not store API keys or secrets.
+
+## 16. Real Prediction Engine
+
+Implement a backend prediction function that loads a compatible trained model.
+
+Inputs:
+
+- Actual feature record.
+- Compatible model ID.
+
+Processing:
+
+1. Verify feature schema and configuration.
+2. Verify embedding model compatibility.
+3. Verify required features.
+4. Apply the persisted preprocessing pipeline.
+5. Compute the learned linear score.
+6. Apply sigmoid.
+7. Apply genuine calibration when available.
+8. Apply the stored decision threshold.
+
+Return:
+
+- Model ID.
+- Configuration.
+- Raw probability.
+- Calibrated probability when available.
+- Decision threshold.
+- Predicted class.
+- Feature eligibility.
+- Calibration status.
+- Research readiness status.
+- Applicable limitations.
+
+If a required feature is unavailable, return an explicit INELIGIBLE or INSUFFICIENT_SIGNAL status.
+
+Do not silently produce a score for a mathematically invalid response.
+
+Do not describe the predicted class as verified factual truth.
+
+Use language such as:
+
+Estimated hallucination risk.
+
+Predicted benchmark-defined hallucination label.
+
+Prediction unavailable due to insufficient relational information.
+
+Do not use statements such as:
+
+This answer is guaranteed true.
+
+This response is definitively hallucinated.
+
+## 17. Minimal Evaluation Engine
+
+Implement genuine evaluation metrics needed to verify the training pipeline.
+
+Calculate from actual labels and predictions:
+
+- Confusion matrix.
+- Accuracy.
+- Balanced accuracy.
+- Precision.
+- Recall.
+- F1 score.
+- Specificity.
+- AUROC.
+- Average precision or explicitly defined AUPRC.
+- Log-loss.
+- Brier score.
+- Expected Calibration Error with documented binning.
+
+Handle undefined metrics correctly when a cohort contains only one class or a denominator is zero.
+
+Return null with an explanatory status where appropriate.
+
+Do not substitute fabricated values.
+
+Report class prevalence and sample counts alongside every result.
+
+Distinguish raw and calibrated probabilities.
+
+Use validation metrics during development and hyperparameter selection.
+
+Keep final test evaluation explicitly controlled and separate.
+
+Do not repeatedly evaluate test performance while modifying features or tuning models.
+
+Phase 6.3 will implement formal paired bootstrap, temporal permutation controls, conditional-information estimation, and the final research comparison.
+
+## 18. Backend Training Jobs and API
+
+Reuse the existing Phase 6.1 job patterns where appropriate.
+
+Do not block an HTTP request while training multiple models.
+
+Provide backend capabilities equivalent to:
+
+- GET /api/research/training/readiness
+- POST /api/research/training/jobs
+- GET /api/research/training/jobs
+- GET /api/research/training/jobs/:id
+- GET /api/research/models
+- GET /api/research/models/:id
+- POST /api/research/predict
+- GET /api/research/models/:id/report
+- GET /api/research/models/:id/export
+
+Adapt endpoint naming to existing project conventions.
+
+Implement structured validation errors.
+
+Prevent duplicate training of identical configurations unless explicitly requested.
+
+Report real backend execution progress.
+
+Do not fabricate frontend progress percentages.
+
+Training on cached features must require zero target LLM generation calls and zero additional embedding calls.
+
+## 19. Research Lab UI
+
+Extend the existing Research Lab tab with a genuine Model Training workspace.
+
+Preserve the existing application design.
+
+Provide:
+
+- Dataset and completed feature-job selection.
+- ST/SCT configuration.
+- Dataset readiness report.
+- Training, validation, and test distributions.
+- Independent group counts.
+- Model selection.
+- Feature group inspection.
+- L2 regularization configuration.
+- Class-weight option.
+- Training execution.
+- Actual loss curves.
+- Training convergence status.
+- Learned model coefficients.
+- Persistent trained model list.
+- Validation metrics.
+- Calibration readiness.
+- Selected threshold.
+- Model artifact export.
+- Explicit limitations.
+
+For experimental models, display their actual feature definitions and whether they are executable.
+
+SCT-dependent models must show BLOCKED when confidence is unavailable.
+
+Do not populate result cards before training has actually executed.
+
+Do not insert placeholder graphs that resemble genuine research results.
+
+Display the current 20-record pilot prominently as SMOKE TEST ONLY.
+
+## 20. Connect the Existing Single-Pass Analyzer
+
+After repairing the current API preview error, connect the Single-Pass Signal Analyzer to the trained-model registry.
+
+Execution flow:
+
+User prompt
+→ One frozen target LLM generation
+→ Genuine response
+→ Existing sentence segmentation
+→ Genuine embeddings
+→ Structural and available confidence signals
+→ Existing mathematical feature extraction
+→ Compatible trained detector
+→ Estimated hallucination risk
+
+Requirements:
+
+- Exactly one target generation per successful single-pass submission.
+- No secondary LLM judging.
+- No answer regeneration.
+- No fabricated confidence.
+- No external factual verifier inside the detector.
+- No automatic silent model switching.
+- Count embedding API calls separately.
+- Preserve unavailable confidence as null.
+
+Also support direct analysis of an already generated response without a new generation call.
+
+If no compatible trained detector exists, continue showing the genuine signal analysis and state that hallucination prediction is unavailable.
+
+For predictions using a model trained only on RAGTruth, expose that the input may be outside the training domain.
+
+A grounded RAG benchmark detector must not be presented as universally validated for arbitrary open-domain factual correctness.
+
+Report training-domain compatibility and known model/domain differences without fabricating OOD probabilities.
+
+For very short responses or degenerate signal trajectories, return insufficient-signal status.
+
+## 21. Interpretable Model Outputs
+
+For logistic regression, calculate actual feature contributions to the logit:
+
+contribution_j = learned_weight_j × transformed_feature_j
+
+Display:
+
+- Model intercept.
+- Individual feature contributions.
+- Marginal feature contribution sum.
+- Relational feature contribution sum.
+- Final model logit.
+
+The sum must reconstruct the actual model logit within numerical tolerance.
+
+Use these as model explanations only.
+
+Do not present them as causal explanations or proof that particular statements are factually false.
+
+Do not invent sentence-level hallucination labels from a response-level classifier.
+
+Sentence-level relational anomalies may be visualized as anomalies, not verified hallucination locations.
+
+## 22. Testing Requirements
+
+Add Phase 6.2 tests while retaining all 88 existing tests.
+
+At minimum verify:
+
+1. Numerically stable sigmoid and log-loss.
+2. Logistic regression gradients against finite differences.
+3. Genuine optimizer convergence on known test fixtures.
+4. L2 regularization behavior.
+5. Deterministic repeated training.
+6. Training-only preprocessing.
+7. Zero-variance feature handling.
+8. Missing and incompatible feature rejection.
+9. Ground-truth label exclusion from predictors.
+10. Exact M4, M5, and M6 feature selection.
+11. Identical paired cohorts.
+12. Demo dataset exclusion from scientific training.
+13. Insufficient dataset readiness.
+14. Single-class partition rejection.
+15. Class imbalance handling.
+16. Validation-only threshold selection.
+17. Calibration data separation.
+18. Genuine Platt scaling on suitable fixtures.
+19. AUROC and average precision against known examples.
+20. Confusion matrix and classification metrics.
+21. Log-loss, Brier score, and ECE.
+22. Undefined metric handling.
+23. Model persistence across restarts.
+24. Model fingerprint and schema compatibility.
+25. Prediction reproducibility.
+26. Feature contribution reconstruction.
+27. ST prediction without confidence.
+28. SCT rejection without genuine confidence.
+29. Correct training API errors.
+30. Zero embedding and generation calls during cached-feature training.
+31. Browser-preview API regression tests where possible.
+
+Clearly distinguish offline software tests, local HTTP tests, and genuine live integration tests.
+
+Do not treat synthetic fixture performance as research evidence.
+
+## 23. Actual End-to-End Execution
+
+After implementation:
+
+A. Run an explicit software smoke-training experiment using the existing 20-record pilot if the available partitions permit execution.
+
+If grouped partitions lack both classes, do not force invalid metrics. Report the precise readiness blocker.
+
+B. Prepare a larger deterministic genuine RAGTruth cohort using the existing official source.
+
+C. Execute a quota-aware extraction run only within an explicitly controlled sample budget.
+
+D. If sufficient real feature records become available, train the supported ST models using leakage-safe partitions.
+
+E. Verify that trained model artifacts persist and can generate reproducible predictions.
+
+F. Verify the actual Single-Pass Analyzer prediction flow through the browser preview.
+
+G. Keep preliminary validation results separate from final held-out scientific conclusions.
+
+Do not launch an uncontrolled full-scale benchmark or repeated expensive external API requests.
+
+## 24. Strict Scientific Restrictions
+
+Prohibited:
+
+- Fabricated hallucination probabilities.
+- Manually assigned model weights.
+- Fake confidence signals.
+- Fake benchmark records.
+- Hardcoded performance metrics.
+- Fabricated training curves.
+- LLM-as-a-judge as the proposed detector.
+- Test-set hyperparameter tuning.
+- Test-set threshold selection.
+- Test-set calibration.
+- Label leakage.
+- Silent ST/SCT switching.
+- Reporting synthetic tests as genuine scientific results.
+- Claiming temporal information is useful before appropriate controls.
+- Claiming universal factual correctness detection.
+- Claiming research superiority merely from accuracy.
+- Claiming formal conditional mutual information has been established from a single model comparison.
+
+## 25. Final Completion Report
+
+After implementing Phase 6.2, return a detailed technical report containing:
+
+1. Root cause of the UNEXPECTED_HTML_RESPONSE error and actual browser-preview verification.
+2. Files created and modified.
+3. Exact machine learning algorithm and optimization equations.
+4. Actual model registry and feature selectors.
+5. Dataset expansion status.
+6. Actual genuine sample counts, positive/negative counts, and independent groups.
+7. Per-split distributions and readiness assessment.
+8. Trained models and blocked models.
+9. Actual learned coefficients from a trained artifact.
+10. Training loss history and convergence results.
+11. Training-only preprocessing verification.
+12. Class imbalance handling.
+13. Validation-based hyperparameter and threshold selection.
+14. Calibration implementation and actual availability.
+15. Model artifact persistence and reproducibility.
+16. Actual prediction examples with model provenance.
+17. Validation metrics clearly distinguished from scientific test results.
+18. Browser Single-Pass Analyzer functionality.
+19. Actual API-call accounting.
+20. Build, TypeScript, and full test results.
+21. Every remaining bug, limitation, and research blocker.
+22. Readiness for Phase 6.3 scientific hypothesis testing.
+
+Classify each component as:
+
+IMPLEMENTED
+
+LIVE VERIFIED
+
+OFFLINE TESTED
+
+SMOKE TEST ONLY
+
+PRELIMINARY RESULT
+
+BLOCKED
+
+NOT IMPLEMENTED
+
+Do not mark Phase 6.2 complete merely because a training interface exists.
+
+A genuine executable classifier, actual learned parameters, persistent model artifacts, and reproducible feature-based predictions are mandatory.
+
+Implement Phase 6.2 now.
+
+Do not proceed to formal Phase 6.3 hypothesis validation or claim the proposed research hypothesis has been established.

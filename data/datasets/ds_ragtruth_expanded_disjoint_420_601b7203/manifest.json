@@ -1,0 +1,69 @@
+{
+  "manifest_version": "1.2.0",
+  "dataset_id": "ds_ragtruth_expanded_disjoint_420_601b7203",
+  "dataset_version": "ParticleMedia/RAGTruth@main",
+  "name": "RAGTruth_Expanded_Disjoint_420",
+  "origin_type": "imported_benchmark",
+  "is_demo_synthetic": false,
+  "source_format": "jsonl",
+  "file_checksum_sha256": "601b7203168022c99fbe53abc067e093ad14ee062f6ccd8f967c978e78e72c77",
+  "canonical_schema_version": "1.0.0",
+  "research_schema_version": "1.1.0",
+  "import_timestamp": "2026-12-08T12:38:36.954Z",
+  "source_version": "ParticleMedia/RAGTruth@main",
+  "official_source_info": {
+    "benchmark_name": "RAGTruth",
+    "repository_url": "https://github.com/ParticleMedia/RAGTruth",
+    "required_files": [
+      "dataset/response.jsonl",
+      "dataset/source_info.jsonl (optional join)"
+    ],
+    "schema_notes": "JSONL rows: { id, source_id, model, temperature, labels: [{ start, end, text, label_type, due_to_null, implicit_true, meta }], split, quality, response }",
+    "subset_limit": 420,
+    "selection_procedure": "grouped_representative",
+    "selection_seed": 63,
+    "pool_lines_scanned": 3360,
+    "pool_prevalence": 0.2914,
+    "selected_prevalence": 0.3119,
+    "prevalence_note": "Deterministic group-preserving representative sample (seed=63) across 70 complete source groups; natural prevalence=31.2% (scanned pool=29.1%).",
+    "excluded_overlap_stats": {
+      "excluded_dataset_ids": [
+        "ds_ragtruth_grouped_balanced_100_5c105f07",
+        "ds_ragtruth_live_pilot_20_56ddb8ae"
+      ],
+      "candidate_lines_excluded": 120,
+      "excluded_group_keys": 20
+    }
+  },
+  "statistics": {
+    "total_raw_records": 420,
+    "valid_records": 420,
+    "positive_count": 131,
+    "negative_count": 289,
+    "unknown_label_count": 0,
+    "excluded_count": 0,
+    "exclusion_reasons": {},
+    "duplicate_responses_count": 0,
+    "distinct_groups_count": 70,
+    "quality_flags_summary": {
+      "IMPLICIT_TRUE_SPAN_IGNORED": 17
+    },
+    "domain_coverage": {
+      "CNN/DM": 420
+    },
+    "model_coverage": {
+      "gpt-4-0613": 70,
+      "gpt-3.5-turbo-0613": 70,
+      "mistral-7B-instruct": 70,
+      "llama-2-7b-chat": 70,
+      "llama-2-13b-chat": 70,
+      "llama-2-70b-chat": 70
+    },
+    "average_word_count": 124.7
+  },
+  "label_mapping_policy": "Verified non-implicit hallucination spans (Evident/Subtle Conflict & Baseless Info) aggregate to 1; clean or implicit_true-only spans aggregate to 0.",
+  "grouping_policy": "Source passage identifier (rag_src_<source_id>) ensuring all multi-model generations from one source stay together.",
+  "exclusion_policy": "Records with empty response texts are excluded and tracked in manifest statistics; unlabeled records (H=null) are quarantined from supervised evaluation.",
+  "confidence_free_mode_supported": true,
+  "active_split_id": "split_ds_ragtruth_expanded_disjoint_420_601b7203_s63_10bd59a94e"
+}

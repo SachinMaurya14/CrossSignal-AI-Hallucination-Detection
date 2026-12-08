@@ -1,0 +1,59 @@
+{
+  "training_job_id": "tr_st_61908b82_mxepp8fm",
+  "training_config_fingerprint": "61908b8292283f5468bf2b0124188f39b9270755dc0a0f06218cd98eb163a278",
+  "extraction_job_id": "job_ds_ragtruth_expand_e084c514_mxeov2j8",
+  "dataset_id": "ds_ragtruth_expanded_disjoint_420_601b7203",
+  "dataset_name": "RAGTruth_Expanded_Disjoint_420",
+  "feature_config_id": "st",
+  "embedding_model": "gemini-embedding-2",
+  "requested_models": [
+    "M4-ST",
+    "M6-ST"
+  ],
+  "alpha_grid": [
+    0.01,
+    0.1,
+    1,
+    10
+  ],
+  "class_weight_policy": "none",
+  "threshold_policy": "val_max_f1",
+  "missing_value_policy": "strict_complete_case",
+  "paired_comparison_mode": "strict_common_cohort",
+  "relational_version_id": "rv1",
+  "development_only": true,
+  "allow_smoke_test_training": false,
+  "readiness_level": "PRELIMINARY_RESEARCH",
+  "status": "COMPLETED",
+  "created_at": "2026-12-08T13:05:21.394Z",
+  "started_at": "2026-12-08T13:05:21.400Z",
+  "finished_at": "2026-12-08T13:05:21.475Z",
+  "updated_at": "2026-12-08T13:05:21.475Z",
+  "progress": {
+    "total_models": 2,
+    "completed_models": 2,
+    "current_model": null,
+    "percent": 100
+  },
+  "trained_model_ids": [
+    "mdl_m4_st_job_ds_ragtrut_mxepp8h1",
+    "mdl_m6_st_job_ds_ragtrut_mxepp8ht"
+  ],
+  "blocked_models": [],
+  "paired_m4_m6_verification": {
+    "verified": true,
+    "m4_model_id": "mdl_m4_st_job_ds_ragtrut_mxepp8h1",
+    "m6_model_id": "mdl_m6_st_job_ds_ragtrut_mxepp8ht",
+    "identical_train_ids": true,
+    "identical_val_ids": true,
+    "identical_test_ids": true,
+    "shared_sample_count": 105,
+    "common_cohort_fingerprint": "add50e17346c3205ded982163db97ad4e90918bb3321a600706fae99f306d47a",
+    "identical_config_and_policies": true,
+    "comparative_conclusions_allowed": true,
+    "blocking_reasons": []
+  },
+  "error": null,
+  "llm_generation_calls": 0,
+  "embedding_api_calls": 0
+}

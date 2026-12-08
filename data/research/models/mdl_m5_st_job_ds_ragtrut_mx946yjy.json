@@ -1,0 +1,1036 @@
+{
+  "artifact_schema_version": "phase6.2-artifact-v1",
+  "model_id": "mdl_m5_st_job_ds_ragtrut_mx946yjy",
+  "experimental_model_id": "M5-ST",
+  "config_id": "st",
+  "family": "relational",
+  "algorithm": "l2_logistic_regression",
+  "registry_version": "phase6.2-v1",
+  "feature_schema_version": "1.3.0",
+  "signal_schema_version": "1.0.0",
+  "feature_names": [
+    "R_mismatch_mean",
+    "R_mismatch_median",
+    "R_mismatch_q90",
+    "R_mismatch_max",
+    "R_directional_conflict_mean",
+    "R_directional_conflict_q90",
+    "R_directional_conflict_rate",
+    "R_composite_mean",
+    "R_composite_median",
+    "R_composite_q90",
+    "R_composite_max"
+  ],
+  "marginal_feature_names": [],
+  "relational_feature_names": [
+    "R_mismatch_mean",
+    "R_mismatch_median",
+    "R_mismatch_q90",
+    "R_mismatch_max",
+    "R_directional_conflict_mean",
+    "R_directional_conflict_q90",
+    "R_directional_conflict_rate",
+    "R_composite_mean",
+    "R_composite_median",
+    "R_composite_q90",
+    "R_composite_max"
+  ],
+  "embedding_provider": "gemini",
+  "embedding_model": "gemini-embedding-2",
+  "relational_lambda": 1,
+  "dataset_id": "ds_ragtruth_grouped_balanced_100_5c105f07",
+  "dataset_name": "RAGTruth_Grouped_Balanced_100",
+  "dataset_origin_type": "imported_benchmark",
+  "is_demo_synthetic": false,
+  "dataset_fingerprint": "5c105f07e8833a51c1c6ea55b41c78dfd352aeafb375020e3eae5ca9fba497d3",
+  "extraction_job_id": "job_ds_ragtruth_groupe_d64e5605_mx940yhk",
+  "extraction_job_fingerprint": "d64e5605b879d4eb2b36aff7d1188a85f67c095f640d60346aa03cf4fdf772e2",
+  "split_fingerprint": "64d70cda7ae0d563799af06e24ef56713c54f845e549ccee2d47c87ff3895263",
+  "training_job_id": "tr_st_0926d20f_mx946yhs",
+  "training_sample_ids": [
+    "108",
+    "109",
+    "110",
+    "111",
+    "112",
+    "113",
+    "12",
+    "121",
+    "122",
+    "123",
+    "124",
+    "125",
+    "13",
+    "14",
+    "15",
+    "16",
+    "17",
+    "180",
+    "181",
+    "182",
+    "183",
+    "184",
+    "185",
+    "216",
+    "218",
+    "219",
+    "220",
+    "221",
+    "330",
+    "331",
+    "332",
+    "333",
+    "334",
+    "335",
+    "336",
+    "337",
+    "338",
+    "339",
+    "340",
+    "341",
+    "367",
+    "368",
+    "369",
+    "390",
+    "391",
+    "392",
+    "393",
+    "394",
+    "395",
+    "48",
+    "49",
+    "50",
+    "51",
+    "52",
+    "53",
+    "72",
+    "73",
+    "74",
+    "75",
+    "76",
+    "77"
+  ],
+  "validation_sample_ids": [
+    "102",
+    "103",
+    "104",
+    "105",
+    "106",
+    "107",
+    "204",
+    "205",
+    "206",
+    "207",
+    "208",
+    "209",
+    "396",
+    "397",
+    "398",
+    "399"
+  ],
+  "test_sample_ids": [
+    "138",
+    "139",
+    "140",
+    "141",
+    "142",
+    "143",
+    "306",
+    "308",
+    "309",
+    "310",
+    "311",
+    "312",
+    "313",
+    "314",
+    "315",
+    "316",
+    "317"
+  ],
+  "training_group_count": 11,
+  "validation_group_count": 3,
+  "test_group_count": 3,
+  "preprocessing": {
+    "schema_version": "phase6.2-prep-v1",
+    "feature_names": [
+      "R_mismatch_mean",
+      "R_mismatch_median",
+      "R_mismatch_q90",
+      "R_mismatch_max",
+      "R_directional_conflict_mean",
+      "R_directional_conflict_q90",
+      "R_directional_conflict_rate",
+      "R_composite_mean",
+      "R_composite_median",
+      "R_composite_q90",
+      "R_composite_max"
+    ],
+    "missing_value_policy": "strict_complete_case",
+    "fitted_on_sample_count": 61,
+    "fitted_on_split": "train",
+    "means": [
+      0.7461901639344263,
+      0.8510540983606559,
+      0.9631918032786883,
+      0.9788868852459016,
+      0.4531426229508197,
+      0.739344262295082,
+      0.4531426229508197,
+      1.2053934426229507,
+      1.2552459016393442,
+      1.6151196721311474,
+      1.686629508196721
+    ],
+    "stds": [
+      0.18443088065537558,
+      0.21881162388113318,
+      0.12957354427288276,
+      0.12651767902823594,
+      0.31143359814274457,
+      0.3955816172545201,
+      0.31143359814274457,
+      0.47369498516808706,
+      0.5678670741983666,
+      0.5506014177718322,
+      0.5675674080986538
+    ],
+    "medians": [
+      0.7416,
+      1,
+      1,
+      1,
+      0.5,
+      1,
+      0.5,
+      1.1622,
+      1.0284,
+      1.8913,
+      2
+    ],
+    "zero_variance_features": [],
+    "dropped_or_unscaled_indices": []
+  },
+  "coefficients": [
+    0.0014967,
+    -0.00027698,
+    0.00345761,
+    0.00533664,
+    0.00608053,
+    0.0037456,
+    0.00608053,
+    0.00831047,
+    0.01212074,
+    0.00749298,
+    0.00736606
+  ],
+  "intercept": -0.00427621,
+  "coefficient_table": [
+    {
+      "feature_name": "R_composite_median",
+      "group": "relational_R",
+      "weight": 0.01212074,
+      "abs_weight": 0.01212074,
+      "training_mean": 1.255246,
+      "training_std": 0.567867,
+      "zero_variance": false
+    },
+    {
+      "feature_name": "R_composite_mean",
+      "group": "relational_R",
+      "weight": 0.00831047,
+      "abs_weight": 0.00831047,
+      "training_mean": 1.205393,
+      "training_std": 0.473695,
+      "zero_variance": false
+    },
+    {
+      "feature_name": "R_composite_q90",
+      "group": "relational_R",
+      "weight": 0.00749298,
+      "abs_weight": 0.00749298,
+      "training_mean": 1.61512,
+      "training_std": 0.550601,
+      "zero_variance": false
+    },
+    {
+      "feature_name": "R_composite_max",
+      "group": "relational_R",
+      "weight": 0.00736606,
+      "abs_weight": 0.00736606,
+      "training_mean": 1.68663,
+      "training_std": 0.567567,
+      "zero_variance": false
+    },
+    {
+      "feature_name": "R_directional_conflict_mean",
+      "group": "relational_R",
+      "weight": 0.00608053,
+      "abs_weight": 0.00608053,
+      "training_mean": 0.453143,
+      "training_std": 0.311434,
+      "zero_variance": false
+    },
+    {
+      "feature_name": "R_directional_conflict_rate",
+      "group": "relational_R",
+      "weight": 0.00608053,
+      "abs_weight": 0.00608053,
+      "training_mean": 0.453143,
+      "training_std": 0.311434,
+      "zero_variance": false
+    },
+    {
+      "feature_name": "R_mismatch_max",
+      "group": "relational_R",
+      "weight": 0.00533664,
+      "abs_weight": 0.00533664,
+      "training_mean": 0.978887,
+      "training_std": 0.126518,
+      "zero_variance": false
+    },
+    {
+      "feature_name": "R_directional_conflict_q90",
+      "group": "relational_R",
+      "weight": 0.0037456,
+      "abs_weight": 0.0037456,
+      "training_mean": 0.739344,
+      "training_std": 0.395582,
+      "zero_variance": false
+    },
+    {
+      "feature_name": "R_mismatch_q90",
+      "group": "relational_R",
+      "weight": 0.00345761,
+      "abs_weight": 0.00345761,
+      "training_mean": 0.963192,
+      "training_std": 0.129574,
+      "zero_variance": false
+    },
+    {
+      "feature_name": "R_mismatch_mean",
+      "group": "relational_R",
+      "weight": 0.0014967,
+      "abs_weight": 0.0014967,
+      "training_mean": 0.74619,
+      "training_std": 0.184431,
+      "zero_variance": false
+    },
+    {
+      "feature_name": "R_mismatch_median",
+      "group": "relational_R",
+      "weight": -0.00027698,
+      "abs_weight": 0.00027698,
+      "training_mean": 0.851054,
+      "training_std": 0.218812,
+      "zero_variance": false
+    }
+  ],
+  "training_hyperparameters": {
+    "selected_alpha": 10,
+    "alpha_grid_evaluated": [
+      {
+        "alpha": 0.01,
+        "validation_log_loss": 0.793729,
+        "train_loss": 0.60375,
+        "converged": true
+      },
+      {
+        "alpha": 0.1,
+        "validation_log_loss": 0.764758,
+        "train_loss": 0.647486,
+        "converged": true
+      },
+      {
+        "alpha": 1,
+        "validation_log_loss": 0.733412,
+        "train_loss": 0.67908,
+        "converged": true
+      },
+      {
+        "alpha": 10,
+        "validation_log_loss": 0.701767,
+        "train_loss": 0.690555,
+        "converged": true
+      }
+    ],
+    "selection_criterion": "validation_log_loss",
+    "regularize_intercept": false,
+    "class_weight_policy": "balanced",
+    "class_weights": {
+      "negative": 0.693182,
+      "positive": 1.794118
+    },
+    "missing_value_policy": "strict_complete_case"
+  },
+  "optimization": {
+    "optimizer": "full_batch_armijo_gd",
+    "initialization": "zeros",
+    "iterations": 60,
+    "max_iterations": 450,
+    "tolerance": 1e-7,
+    "converged": true,
+    "initial_loss": 0.69314718,
+    "final_loss": 0.69055528,
+    "gradient_norm": 0.000206,
+    "loss_history": [
+      0.69314718,
+      0.69104019,
+      0.69088045,
+      0.69056433,
+      0.69055869,
+      0.69055806,
+      0.69055717,
+      0.69055705,
+      0.69055692,
+      0.69055677,
+      0.6905566,
+      0.69055644,
+      0.69055634,
+      0.69055629,
+      0.69055617,
+      0.69055611,
+      0.6905561,
+      0.69055598,
+      0.69055592,
+      0.69055584,
+      0.6905558,
+      0.69055575,
+      0.69055571,
+      0.69055566,
+      0.69055563,
+      0.69055561,
+      0.69055557,
+      0.69055554,
+      0.69055552,
+      0.6905555,
+      0.69055548,
+      0.69055546,
+      0.69055545,
+      0.69055543,
+      0.69055542,
+      0.6905554,
+      0.69055539,
+      0.69055538,
+      0.69055537,
+      0.69055536,
+      0.69055536,
+      0.69055535,
+      0.69055534,
+      0.69055534,
+      0.69055533,
+      0.69055532,
+      0.69055532,
+      0.69055531,
+      0.69055531,
+      0.69055531,
+      0.6905553,
+      0.6905553,
+      0.6905553,
+      0.69055529,
+      0.69055529,
+      0.69055529,
+      0.69055529,
+      0.69055529,
+      0.69055528,
+      0.69055528,
+      0.69055528
+    ]
+  },
+  "calibration": {
+    "status": "UNAVAILABLE",
+    "method": "platt_scaling",
+    "unavailable_reason": "Un-calibrated base experimental model (raw sigmoid output). Platt calibration applies to M7-ST / M7-SCT.",
+    "slope_a": null,
+    "intercept_c": null,
+    "calibration_strategy": "none",
+    "calibration_sample_count": 0,
+    "calibration_group_count": 0,
+    "calibration_positive_count": 0,
+    "calibration_negative_count": 0,
+    "calibration_fingerprint": null,
+    "converged": false,
+    "calibrator_loss": null
+  },
+  "threshold": {
+    "policy": "val_max_f1",
+    "selected_threshold": 0.489176,
+    "selected_on_split": "validation",
+    "validation_sample_count": 16,
+    "criterion_value": 0.444444,
+    "notes": "Selected strictly on validation partition (n=16, pos=4, neg=12) maximizing val_max_f1."
+  },
+  "validation_metrics": {
+    "split_name": "validation",
+    "probability_source": "raw_sigmoid",
+    "sample_count": 16,
+    "positive_count": 4,
+    "negative_count": 12,
+    "prevalence": 0.25,
+    "threshold_used": 0.489176,
+    "confusion_matrix": {
+      "tp": 4,
+      "fp": 10,
+      "tn": 2,
+      "fn": 0
+    },
+    "accuracy": 0.375,
+    "balanced_accuracy": 0.583333,
+    "precision": 0.285714,
+    "recall": 1,
+    "f1_score": 0.444444,
+    "specificity": 0.166667,
+    "auroc": 0.25,
+    "average_precision": 0.206502,
+    "log_loss": 0.701767,
+    "brier_score": 0.254309,
+    "ece_10_bins": 0.320459,
+    "calibration_bins": [
+      {
+        "bin_index": 0,
+        "bin_start": 0,
+        "bin_end": 0.1,
+        "count": 0,
+        "mean_predicted_prob": null,
+        "empirical_positive_rate": null
+      },
+      {
+        "bin_index": 1,
+        "bin_start": 0.1,
+        "bin_end": 0.2,
+        "count": 0,
+        "mean_predicted_prob": null,
+        "empirical_positive_rate": null
+      },
+      {
+        "bin_index": 2,
+        "bin_start": 0.2,
+        "bin_end": 0.3,
+        "count": 0,
+        "mean_predicted_prob": null,
+        "empirical_positive_rate": null
+      },
+      {
+        "bin_index": 3,
+        "bin_start": 0.3,
+        "bin_end": 0.4,
+        "count": 0,
+        "mean_predicted_prob": null,
+        "empirical_positive_rate": null
+      },
+      {
+        "bin_index": 4,
+        "bin_start": 0.4,
+        "bin_end": 0.5,
+        "count": 5,
+        "mean_predicted_prob": 0.493008,
+        "empirical_positive_rate": 0.6
+      },
+      {
+        "bin_index": 5,
+        "bin_start": 0.5,
+        "bin_end": 0.6,
+        "count": 11,
+        "mean_predicted_prob": 0.508399,
+        "empirical_positive_rate": 0.090909
+      },
+      {
+        "bin_index": 6,
+        "bin_start": 0.6,
+        "bin_end": 0.7,
+        "count": 0,
+        "mean_predicted_prob": null,
+        "empirical_positive_rate": null
+      },
+      {
+        "bin_index": 7,
+        "bin_start": 0.7,
+        "bin_end": 0.8,
+        "count": 0,
+        "mean_predicted_prob": null,
+        "empirical_positive_rate": null
+      },
+      {
+        "bin_index": 8,
+        "bin_start": 0.8,
+        "bin_end": 0.9,
+        "count": 0,
+        "mean_predicted_prob": null,
+        "empirical_positive_rate": null
+      },
+      {
+        "bin_index": 9,
+        "bin_start": 0.9,
+        "bin_end": 1,
+        "count": 0,
+        "mean_predicted_prob": null,
+        "empirical_positive_rate": null
+      }
+    ],
+    "undefined_metric_reasons": {}
+  },
+  "validation_calibrated_metrics": null,
+  "baselines_validation": {
+    "majority_class": {
+      "split_name": "validation",
+      "probability_source": "baseline_majority",
+      "sample_count": 16,
+      "positive_count": 4,
+      "negative_count": 12,
+      "prevalence": 0.25,
+      "threshold_used": 0.5,
+      "confusion_matrix": {
+        "tp": 0,
+        "fp": 0,
+        "tn": 12,
+        "fn": 4
+      },
+      "accuracy": 0.75,
+      "balanced_accuracy": 0.5,
+      "precision": null,
+      "recall": 0,
+      "f1_score": null,
+      "specificity": 1,
+      "auroc": 0.5,
+      "average_precision": 0.25,
+      "log_loss": 8.634694,
+      "brier_score": 0.25,
+      "ece_10_bins": 0.25,
+      "calibration_bins": [
+        {
+          "bin_index": 0,
+          "bin_start": 0,
+          "bin_end": 0.1,
+          "count": 16,
+          "mean_predicted_prob": 0,
+          "empirical_positive_rate": 0.25
+        },
+        {
+          "bin_index": 1,
+          "bin_start": 0.1,
+          "bin_end": 0.2,
+          "count": 0,
+          "mean_predicted_prob": null,
+          "empirical_positive_rate": null
+        },
+        {
+          "bin_index": 2,
+          "bin_start": 0.2,
+          "bin_end": 0.3,
+          "count": 0,
+          "mean_predicted_prob": null,
+          "empirical_positive_rate": null
+        },
+        {
+          "bin_index": 3,
+          "bin_start": 0.3,
+          "bin_end": 0.4,
+          "count": 0,
+          "mean_predicted_prob": null,
+          "empirical_positive_rate": null
+        },
+        {
+          "bin_index": 4,
+          "bin_start": 0.4,
+          "bin_end": 0.5,
+          "count": 0,
+          "mean_predicted_prob": null,
+          "empirical_positive_rate": null
+        },
+        {
+          "bin_index": 5,
+          "bin_start": 0.5,
+          "bin_end": 0.6,
+          "count": 0,
+          "mean_predicted_prob": null,
+          "empirical_positive_rate": null
+        },
+        {
+          "bin_index": 6,
+          "bin_start": 0.6,
+          "bin_end": 0.7,
+          "count": 0,
+          "mean_predicted_prob": null,
+          "empirical_positive_rate": null
+        },
+        {
+          "bin_index": 7,
+          "bin_start": 0.7,
+          "bin_end": 0.8,
+          "count": 0,
+          "mean_predicted_prob": null,
+          "empirical_positive_rate": null
+        },
+        {
+          "bin_index": 8,
+          "bin_start": 0.8,
+          "bin_end": 0.9,
+          "count": 0,
+          "mean_predicted_prob": null,
+          "empirical_positive_rate": null
+        },
+        {
+          "bin_index": 9,
+          "bin_start": 0.9,
+          "bin_end": 1,
+          "count": 0,
+          "mean_predicted_prob": null,
+          "empirical_positive_rate": null
+        }
+      ],
+      "undefined_metric_reasons": {
+        "precision": "Zero predicted positives (TP + FP = 0).",
+        "f1_score": "Precision or recall undefined or both zero."
+      }
+    },
+    "constant_prevalence": {
+      "split_name": "validation",
+      "probability_source": "baseline_constant",
+      "sample_count": 16,
+      "positive_count": 4,
+      "negative_count": 12,
+      "prevalence": 0.25,
+      "threshold_used": 0.5,
+      "confusion_matrix": {
+        "tp": 0,
+        "fp": 0,
+        "tn": 12,
+        "fn": 4
+      },
+      "accuracy": 0.75,
+      "balanced_accuracy": 0.5,
+      "precision": null,
+      "recall": 0,
+      "f1_score": null,
+      "specificity": 1,
+      "auroc": 0.5,
+      "average_precision": 0.25,
+      "log_loss": 0.564428,
+      "brier_score": 0.188323,
+      "ece_10_bins": 0.028689,
+      "calibration_bins": [
+        {
+          "bin_index": 0,
+          "bin_start": 0,
+          "bin_end": 0.1,
+          "count": 0,
+          "mean_predicted_prob": null,
+          "empirical_positive_rate": null
+        },
+        {
+          "bin_index": 1,
+          "bin_start": 0.1,
+          "bin_end": 0.2,
+          "count": 0,
+          "mean_predicted_prob": null,
+          "empirical_positive_rate": null
+        },
+        {
+          "bin_index": 2,
+          "bin_start": 0.2,
+          "bin_end": 0.3,
+          "count": 16,
+          "mean_predicted_prob": 0.278689,
+          "empirical_positive_rate": 0.25
+        },
+        {
+          "bin_index": 3,
+          "bin_start": 0.3,
+          "bin_end": 0.4,
+          "count": 0,
+          "mean_predicted_prob": null,
+          "empirical_positive_rate": null
+        },
+        {
+          "bin_index": 4,
+          "bin_start": 0.4,
+          "bin_end": 0.5,
+          "count": 0,
+          "mean_predicted_prob": null,
+          "empirical_positive_rate": null
+        },
+        {
+          "bin_index": 5,
+          "bin_start": 0.5,
+          "bin_end": 0.6,
+          "count": 0,
+          "mean_predicted_prob": null,
+          "empirical_positive_rate": null
+        },
+        {
+          "bin_index": 6,
+          "bin_start": 0.6,
+          "bin_end": 0.7,
+          "count": 0,
+          "mean_predicted_prob": null,
+          "empirical_positive_rate": null
+        },
+        {
+          "bin_index": 7,
+          "bin_start": 0.7,
+          "bin_end": 0.8,
+          "count": 0,
+          "mean_predicted_prob": null,
+          "empirical_positive_rate": null
+        },
+        {
+          "bin_index": 8,
+          "bin_start": 0.8,
+          "bin_end": 0.9,
+          "count": 0,
+          "mean_predicted_prob": null,
+          "empirical_positive_rate": null
+        },
+        {
+          "bin_index": 9,
+          "bin_start": 0.9,
+          "bin_end": 1,
+          "count": 0,
+          "mean_predicted_prob": null,
+          "empirical_positive_rate": null
+        }
+      ],
+      "undefined_metric_reasons": {
+        "precision": "Zero predicted positives (TP + FP = 0).",
+        "f1_score": "Precision or recall undefined or both zero."
+      }
+    },
+    "response_length_only": {
+      "split_name": "validation",
+      "probability_source": "baseline_length",
+      "sample_count": 16,
+      "positive_count": 4,
+      "negative_count": 12,
+      "prevalence": 0.25,
+      "threshold_used": 0.5,
+      "confusion_matrix": {
+        "tp": 0,
+        "fp": 0,
+        "tn": 12,
+        "fn": 4
+      },
+      "accuracy": 0.75,
+      "balanced_accuracy": 0.5,
+      "precision": null,
+      "recall": 0,
+      "f1_score": null,
+      "specificity": 1,
+      "auroc": 0.322917,
+      "average_precision": 0.225,
+      "log_loss": 0.565679,
+      "brier_score": 0.188826,
+      "ece_10_bins": 0.028764,
+      "calibration_bins": [
+        {
+          "bin_index": 0,
+          "bin_start": 0,
+          "bin_end": 0.1,
+          "count": 0,
+          "mean_predicted_prob": null,
+          "empirical_positive_rate": null
+        },
+        {
+          "bin_index": 1,
+          "bin_start": 0.1,
+          "bin_end": 0.2,
+          "count": 0,
+          "mean_predicted_prob": null,
+          "empirical_positive_rate": null
+        },
+        {
+          "bin_index": 2,
+          "bin_start": 0.2,
+          "bin_end": 0.3,
+          "count": 16,
+          "mean_predicted_prob": 0.278764,
+          "empirical_positive_rate": 0.25
+        },
+        {
+          "bin_index": 3,
+          "bin_start": 0.3,
+          "bin_end": 0.4,
+          "count": 0,
+          "mean_predicted_prob": null,
+          "empirical_positive_rate": null
+        },
+        {
+          "bin_index": 4,
+          "bin_start": 0.4,
+          "bin_end": 0.5,
+          "count": 0,
+          "mean_predicted_prob": null,
+          "empirical_positive_rate": null
+        },
+        {
+          "bin_index": 5,
+          "bin_start": 0.5,
+          "bin_end": 0.6,
+          "count": 0,
+          "mean_predicted_prob": null,
+          "empirical_positive_rate": null
+        },
+        {
+          "bin_index": 6,
+          "bin_start": 0.6,
+          "bin_end": 0.7,
+          "count": 0,
+          "mean_predicted_prob": null,
+          "empirical_positive_rate": null
+        },
+        {
+          "bin_index": 7,
+          "bin_start": 0.7,
+          "bin_end": 0.8,
+          "count": 0,
+          "mean_predicted_prob": null,
+          "empirical_positive_rate": null
+        },
+        {
+          "bin_index": 8,
+          "bin_start": 0.8,
+          "bin_end": 0.9,
+          "count": 0,
+          "mean_predicted_prob": null,
+          "empirical_positive_rate": null
+        },
+        {
+          "bin_index": 9,
+          "bin_start": 0.9,
+          "bin_end": 1,
+          "count": 0,
+          "mean_predicted_prob": null,
+          "empirical_positive_rate": null
+        }
+      ],
+      "undefined_metric_reasons": {
+        "precision": "Zero predicted positives (TP + FP = 0).",
+        "f1_score": "Precision or recall undefined or both zero."
+      }
+    }
+  },
+  "research_readiness_status": "PRELIMINARY_RESEARCH",
+  "limitations": [
+    "PRELIMINARY_RESEARCH: Fitted on 61 train / 16 val / 17 test eligible samples (< 300 full target cohort).",
+    "Confidence-Free ST Model: Token log-probabilities unavailable; does not test full three-signal I(H; R | B) > 0 hypothesis.",
+    "Deterministically group-stratified (seed=42) to preserve positive/negative class diversity across whole source groups. Selected prevalence (23.0%) differs from scanned pool prevalence (27.3%); probabilities calibrated on this subset are NOT automatically calibrated for natural benchmark prevalence.",
+    "Uncalibrated raw logistic regression probabilities."
+  ],
+  "training_timestamp": "2026-12-04T15:04:25.966Z",
+  "llm_generation_calls": 0,
+  "embedding_api_calls": 0,
+  "test_evaluation_separated": {
+    "evaluated": true,
+    "evaluation_timestamp": "2026-12-04T15:04:26.220Z",
+    "raw_metrics": {
+      "split_name": "test",
+      "probability_source": "raw_sigmoid",
+      "sample_count": 17,
+      "positive_count": 2,
+      "negative_count": 15,
+      "prevalence": 0.117647,
+      "threshold_used": 0.489176,
+      "confusion_matrix": {
+        "tp": 2,
+        "fp": 14,
+        "tn": 1,
+        "fn": 0
+      },
+      "accuracy": 0.176471,
+      "balanced_accuracy": 0.533333,
+      "precision": 0.125,
+      "recall": 1,
+      "f1_score": 0.222222,
+      "specificity": 0.066667,
+      "auroc": 0.466667,
+      "average_precision": 0.160256,
+      "log_loss": 0.702063,
+      "brier_score": 0.254456,
+      "ece_10_bins": 0.3881,
+      "calibration_bins": [
+        {
+          "bin_index": 0,
+          "bin_start": 0,
+          "bin_end": 0.1,
+          "count": 0,
+          "mean_predicted_prob": null,
+          "empirical_positive_rate": null
+        },
+        {
+          "bin_index": 1,
+          "bin_start": 0.1,
+          "bin_end": 0.2,
+          "count": 0,
+          "mean_predicted_prob": null,
+          "empirical_positive_rate": null
+        },
+        {
+          "bin_index": 2,
+          "bin_start": 0.2,
+          "bin_end": 0.3,
+          "count": 0,
+          "mean_predicted_prob": null,
+          "empirical_positive_rate": null
+        },
+        {
+          "bin_index": 3,
+          "bin_start": 0.3,
+          "bin_end": 0.4,
+          "count": 0,
+          "mean_predicted_prob": null,
+          "empirical_positive_rate": null
+        },
+        {
+          "bin_index": 4,
+          "bin_start": 0.4,
+          "bin_end": 0.5,
+          "count": 6,
+          "mean_predicted_prob": 0.495679,
+          "empirical_positive_rate": 0.166667
+        },
+        {
+          "bin_index": 5,
+          "bin_start": 0.5,
+          "bin_end": 0.6,
+          "count": 11,
+          "mean_predicted_prob": 0.511238,
+          "empirical_positive_rate": 0.090909
+        },
+        {
+          "bin_index": 6,
+          "bin_start": 0.6,
+          "bin_end": 0.7,
+          "count": 0,
+          "mean_predicted_prob": null,
+          "empirical_positive_rate": null
+        },
+        {
+          "bin_index": 7,
+          "bin_start": 0.7,
+          "bin_end": 0.8,
+          "count": 0,
+          "mean_predicted_prob": null,
+          "empirical_positive_rate": null
+        },
+        {
+          "bin_index": 8,
+          "bin_start": 0.8,
+          "bin_end": 0.9,
+          "count": 0,
+          "mean_predicted_prob": null,
+          "empirical_positive_rate": null
+        },
+        {
+          "bin_index": 9,
+          "bin_start": 0.9,
+          "bin_end": 1,
+          "count": 0,
+          "mean_predicted_prob": null,
+          "empirical_positive_rate": null
+        }
+      ],
+      "undefined_metric_reasons": {}
+    },
+    "calibrated_metrics": null,
+    "warning": "Evaluated post-hoc strictly once parameters, scaling, alpha, calibration, and threshold were frozen."
+  },
+  "model_artifact_fingerprint": "ef6a84e9c02a0a77d72c19cfdcbe8f68512baf6222a694be13021e440563af5d"
+}

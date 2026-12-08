@@ -1,0 +1,66 @@
+@import "tailwindcss";
+
+:root {
+  --cs-sidebar: #162638;
+  --cs-primary: #244E7A;
+  --cs-bg: #F4F6F9;
+  --cs-surface: #FFFFFF;
+  --cs-text: #162638;
+  --cs-muted: #64748B;
+  --cs-border: #DCE2E8;
+  --cs-success: #328467;
+}
+
+@layer base {
+  html,
+  body {
+    background-color: #F4F6F9;
+    color: #162638;
+    font-family: Arial, Helvetica, sans-serif;
+    letter-spacing: normal;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  table {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.cs-card {
+  background-color: #FFFFFF;
+  border: 1px solid #DCE2E8;
+  border-radius: 6px;
+}
+
+.cs-btn-primary {
+  background-color: #244E7A;
+  color: #FFFFFF;
+  border-radius: 4px;
+  font-weight: 600;
+}
+
+.cs-btn-primary:hover:not(:disabled) {
+  background-color: #1C3E62;
+}
+
+.cs-btn-primary:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.cs-btn-secondary {
+  background-color: #FFFFFF;
+  color: #162638;
+  border: 1px solid #DCE2E8;
+  border-radius: 4px;
+  font-weight: 500;
+}
+
+.cs-btn-secondary:hover:not(:disabled) {
+  background-color: #F4F6F9;
+}
+
+.cs-btn-secondary:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}

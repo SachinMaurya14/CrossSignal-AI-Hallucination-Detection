@@ -1,0 +1,6 @@
+{
+  "name": "CrossSignal Research Platform",
+  "description": "Research platform investigating cross-signal temporal relations for single-pass hallucination detection in frozen LLMs.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
